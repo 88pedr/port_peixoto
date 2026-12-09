@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pedro Henrique Peixoto Cardoso | Portfólio RPG</title>
+  <meta name="description" content="Portfólio interativo 8-bit de Pedro Henrique Peixoto Cardoso.">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <!-- Controle de som (sempre disponível) -->
+  <div class="audio-controle" id="audio-controle-wrap">
+    <button id="btn-som" class="btn-pixel btn-som" type="button" aria-pressed="false" aria-label="Silenciar som">
+      <span class="som-icone" id="som-icone" aria-hidden="true">♫</span>
+      <span id="som-texto">Silenciar</span>
+    </button>
+    <p id="audio-status" class="audio-status audio-status-persistente" role="status" aria-live="polite"></p>
+  </div>
+
+  <!-- Cobertura de entrada (automática) -->
+  <div id="entrada" class="entrada" aria-label="Entrada do portfólio">
+    <div class="entrada-cena" id="entrada-cena">
+      <div class="entrada-moldura" id="entrada-moldura">
+        <p class="entrada-kicker">PORTFÓLIO • MODO RPG</p>
+        <p class="entrada-nome" id="entrada-nome">
+          <span class="nome-linha">Pedro Henrique</span>
+          <span class="nome-linha">Peixoto Cardoso</span>
+        </p>
+        <p class="entrada-sub">Estudante de Sistemas de Informação • TI • AWS</p>
+        <p id="entrada-status" class="entrada-status" role="status" aria-live="polite">Carregando portfólio...</p>
+      </div>
+      <div class="entrada-chao" aria-hidden="true"></div>
+    </div>
+    <canvas id="fx-canvas" class="fx-canvas" width="800" height="600" aria-hidden="true"></canvas>
+  </div>
+
+  <!-- Portfólio -->
+  <div id="portfolio" class="portfolio" inert aria-hidden="true">
+    <a class="skip-link" href="#conteudo-principal">Pular para o conteúdo</a>
+
+    <header class="topo" id="topo">
+      <div class="topo-inner">
+        <div class="topo-marca">
+          <p class="marca-tag">PLAYER 1</p>
+          <h1 id="portfolio-titulo" class="portfolio-titulo" tabindex="-1">Pedro Henrique Peixoto Cardoso</h1>
+          <p class="portfolio-subtitulo">Estudante de Sistemas de Informação (IFBA) | Estagiário de TI | AWS Student Builder Group Leader</p>
+          <p class="portfolio-local">Feira de Santana, Bahia, Brasil</p>
+        </div>
+      </div>
+
+      <nav class="nav-principal" aria-label="Navegação principal">
+        <ul class="nav-lista">
+          <li><a class="nav-link" href="#resumo">Resumo</a></li>
+          <li><a class="nav-link" href="#projetos">Projetos</a></li>
+          <li><a class="nav-link" href="#linguagens">Linguagens</a></li>
+          <li><a class="nav-link" href="#experiencias">Experiências</a></li>
+          <li><a class="nav-link" href="#formacao">Formação</a></li>
+          <li><a class="nav-link" href="#certificacoes">Certificações</a></li>
+          <li><a class="nav-link" href="#lideranca">Liderança</a></li>
+          <li><a class="nav-link" href="#competencias">Competências</a></li>
+          <li><a class="nav-link" href="#contatos">Contatos</a></li>
+        </ul>
+      </nav>
+    </header>
+
+    <main id="conteudo-principal" class="conteudo" tabindex="-1">
+      <!-- Resumo -->
+      <section id="resumo" class="secao" aria-labelledby="titulo-resumo">
+        <div class="secao-moldura">
+          <p class="secao-numero" aria-hidden="true">01</p>
+          <h2 id="titulo-resumo" class="secao-titulo" tabindex="-1">Resumo</h2>
+          <div class="secao-corpo">
+            <p class="resumo-texto">
+              Estudante de Bacharelado em Sistemas de Informação no IFBA (Campus Feira de Santana) e estagiário de TI na Allure Informática, atuando com diagnóstico e solução de problemas de hardware e software, montagem de computadores, instalação/formatação de sistemas operacionais e atendimento direto ao cliente. Focado em lógica de programação, scripts e automação via APIs para otimizar processos manuais. Líder estudantil do AWS Student Builder Groups, organizando eventos e workshops de cloud computing. Busco estágio em desenvolvimento de software.
+            </p>
+            <div class="resumo-stats" aria-label="Destaques rápidos">
+              <div class="stat-chip"><span class="stat-chip-label">Curso</span><span class="stat-chip-valor">Sistemas de Informação</span></div>
+              <div class="stat-chip"><span class="stat-chip-label">Foco</span><span class="stat-chip-valor">Desenvolvimento de Software</span></div>
+              <div class="stat-chip"><span class="stat-chip-label">Cloud</span><span class="stat-chip-valor">AWS</span></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Projetos -->
+      <section id="projetos" class="secao" aria-labelledby="titulo-projetos">
+        <div class="secao-moldura">
+          <p class="secao-numero" aria-hidden="true">02</p>
+          <div class="secao-cabecalho-linha">
+            <h2 id="titulo-projetos" class="secao-titulo" tabindex="-1">Projetos</h2>
+            <button id="btn-tentar" class="btn-pixel btn-secundario" type="button">Tentar novamente</button>
+          </div>
+          <p class="secao-descricao">Repositórios públicos de Pedro no GitHub, carregados do catálogo local.</p>
+
+          <div id="catalogo-status" class="status-box" role="status" aria-live="polite" aria-atomic="true">
+            <p id="catalogo-status-texto">Carregando projetos...</p>
+            <p id="catalogo-status-detalhe" class="status-detalhe"></p>
+          </div>
+
+          <div id="projetos-meta" class="projetos-meta" aria-label="Resumo do catálogo"></div>
+          <div id="projetos-lista" class="projetos-lista" aria-label="Lista de projetos">
+            <!-- preenchido via JS -->
+          </div>
+          <p id="projetos-vazio" class="mensagem-vazia" hidden>Nenhum repositório público encontrado.</p>
+        </div>
+      </section>
+
+      <!-- Linguagens -->
+      <section id="linguagens" class="secao" aria-labelledby="titulo-linguagens">
+        <div class="secao-moldura">
+          <p class="secao-numero" aria-hidden="true">03</p>
+          <h2 id="titulo-linguagens" class="secao-titulo" tabindex="-1">Linguagens</h2>
+          <p class="secao-descricao">Estatísticas calculadas a partir dos repositórios originais (forks excluídos).</p>
+
+          <div class="ranking-controles" role="group" aria-label="Ordenação do ranking de linguagens">
+            <span class="ranking-controles-label">Ordenar por:</span>
+            <button id="btn-ranking-bytes" class="btn-pixel btn-toggle" type="button" aria-pressed="true">Bytes</button>
+            <button id="btn-ranking-projetos" class="btn-pixel btn-toggle" type="button" aria-pressed="false">Número de projetos</button>
+          </div>
+
+          <div id="linguagens-resumo" class="linguagens-resumo" aria-label="Totais de linguagens"></div>
+          <div id="linguagens-lista" class="linguagens-lista" aria-label="Ranking de linguagens">
+            <!-- preenchido via JS -->
+          </div>
+          <p id="linguagens-vazio" class="mensagem-vazia" hidden>Sem dados de linguagens.</p>
+        </div>
+      </section>
+
+      <!-- Experiências -->
+      <section id="experiencias" class="secao" aria-labelledby="titulo-experiencias">
+        <div class="secao-moldura">
+          <p class="secao-numero" aria-hidden="true">04</p>
+          <h2 id="titulo-experiencias" class="secao-titulo" tabindex="-1">Experiências</h2>
+          <div class="timeline">
+            <article class="timeline-item">
+              <div class="timeline-marcador" aria-hidden="true"></div>
+              <div class="timeline-conteudo">
+                <p class="timeline-periodo"><time datetime="2026-06">Jun/2026</time> – Atual</p>
+                <h3 class="timeline-titulo">Allure Informática</h3>
+                <p class="timeline-cargo">Estagiário de TI · Feira de Santana, BA</p>
+                <ul class="timeline-lista">
+                  <li>Diagnóstico e reparo de hardware/software.</li>
+                  <li>Montagem sob medida.</li>
+                  <li>Manutenção preventiva/corretiva.</li>
+                  <li>Formatação/instalação de sistemas operacionais.</li>
+                  <li>Consultoria técnica ao cliente.</li>
+                </ul>
+              </div>
+            </article>
+
+            <article class="timeline-item">
+              <div class="timeline-marcador" aria-hidden="true"></div>
+              <div class="timeline-conteudo">
+                <p class="timeline-periodo"><time datetime="2026-01">Jan/2026</time> – <time datetime="2026-04">Abr/2026</time></p>
+                <h3 class="timeline-titulo">RDS Serviços LTDA</h3>
+                <p class="timeline-cargo">Assistente de Caixa e Suporte Interno · Valença, BA</p>
+                <ul class="timeline-lista">
+                  <li>Atendimento e vendas.</li>
+                  <li>Gestão de fluxo de caixa e fechamento mensal em Excel.</li>
+                  <li>Configuração de balanças.</li>
+                  <li>Formatação e manutenção básica.</li>
+                </ul>
+              </div>
+            </article>
+
+            <article class="timeline-item">
+              <div class="timeline-marcador" aria-hidden="true"></div>
+              <div class="timeline-conteudo">
+                <p class="timeline-periodo"><time datetime="2025-01">Jan/2025</time> – <time datetime="2025-03">Mar/2025</time></p>
+                <h3 class="timeline-titulo">Secretaria de Agricultura e Meio Ambiente</h3>
+                <p class="timeline-cargo">Estagiário · Jiquiriçá, BA</p>
+                <ul class="timeline-lista">
+                  <li>Organização de agendas e compromissos.</li>
+                  <li>Apoio em atividades de campo.</li>
+                </ul>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- Formação -->
+      <section id="formacao" class="secao" aria-labelledby="titulo-formacao">
+        <div class="secao-moldura">
+          <p class="secao-numero" aria-hidden="true">05</p>
+          <h2 id="titulo-formacao" class="secao-titulo" tabindex="-1">Formação</h2>
+          <div class="cards-formacao">
+            <article class="card-formacao">
+              <p class="card-formacao-tipo">Graduação</p>
+              <h3 class="card-formacao-curso">Bacharelado em Sistemas de Informação</h3>
+              <p class="card-formacao-inst">IFBA — Instituto Federal da Bahia (Campus Feira de Santana)</p>
+              <p class="card-formacao-periodo"><time datetime="2026-04">Abr/2026</time> – <time datetime="2030-04">Abr/2030</time></p>
+            </article>
+            <article class="card-formacao">
+              <p class="card-formacao-tipo">Ensino Técnico</p>
+              <h3 class="card-formacao-curso">Ensino Médio Técnico em Agropecuária</h3>
+              <p class="card-formacao-inst">IF Baiano</p>
+              <p class="card-formacao-periodo"><time datetime="2023-03">Mar/2023</time> – <time datetime="2026-03">Mar/2026</time></p>
+            </article>
+            <article class="card-formacao">
+              <p class="card-formacao-tipo">Idiomas</p>
+              <h3 class="card-formacao-curso">Curso de Inglês</h3>
+              <p class="card-formacao-inst">Cursos Vilaronga Idiomas</p>
+              <p class="card-formacao-periodo"><time datetime="2026-08">Ago/2026</time> – <time datetime="2030-08">Ago/2030</time></p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- Certificações -->
+      <section id="certificacoes" class="secao" aria-labelledby="titulo-certificacoes">
+        <div class="secao-moldura">
+          <p class="secao-numero" aria-hidden="true">06</p>
+          <h2 id="titulo-certificacoes" class="secao-titulo" tabindex="-1">Certificações</h2>
+          <ul class="lista-badges">
+            <li class="badge-item">
+              <span class="badge-icone" aria-hidden="true">☁</span>
+              <div>
+                <p class="badge-nome">AWS Technical Essentials</p>
+                <p class="badge-detalhe">Fundamentos técnicos da AWS</p>
+              </div>
+            </li>
+            <li class="badge-item">
+              <span class="badge-icone" aria-hidden="true">★</span>
+              <div>
+                <p class="badge-nome">AWS SBG Leader Badge</p>
+                <p class="badge-detalhe">AWS Student Builder Group Leader</p>
+              </div>
+            </li>
+            <li class="badge-item">
+              <span class="badge-icone" aria-hidden="true">⚙</span>
+              <div>
+                <p class="badge-nome">Esquenta DevOpsDays - IFBA 2026</p>
+                <p class="badge-detalhe">Participação no evento</p>
+              </div>
+            </li>
+            <li class="badge-item">
+              <span class="badge-icone" aria-hidden="true">◈</span>
+              <div>
+                <p class="badge-nome">I Conexão Científica IFBA Campus Feira de Santana</p>
+                <p class="badge-detalhe">Comissão organizadora e participação</p>
+              </div>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- Liderança -->
+      <section id="lideranca" class="secao" aria-labelledby="titulo-lideranca">
+        <div class="secao-moldura">
+          <p class="secao-numero" aria-hidden="true">07</p>
+          <h2 id="titulo-lideranca" class="secao-titulo" tabindex="-1">Liderança</h2>
+          <div class="lideranca-grid">
+            <article class="lideranca-card">
+              <p class="lideranca-papel">Papel de liderança</p>
+              <h3 class="lideranca-titulo">Líder estudantil — AWS Student Builder Groups</h3>
+              <p class="lideranca-desc">Atuação como líder estudantil do AWS Student Builder Groups, representando a comunidade e apoiando estudantes no aprendizado de cloud computing.</p>
+            </article>
+            <article class="lideranca-card">
+              <p class="lideranca-papel">Organização de eventos</p>
+              <h3 class="lideranca-titulo">Organização de eventos e workshops de cloud computing</h3>
+              <p class="lideranca-desc">Organização de eventos e workshops voltados a cloud computing, promovendo aprendizado prático e engajamento da comunidade estudantil.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- Competências -->
+      <section id="competencias" class="secao" aria-labelledby="titulo-competencias">
+        <div class="secao-moldura">
+          <p class="secao-numero" aria-hidden="true">08</p>
+          <h2 id="titulo-competencias" class="secao-titulo" tabindex="-1">Competências</h2>
+          <ul class="competencias-lista">
+            <li class="competencia-item">Perspicácia técnica</li>
+            <li class="competencia-item">Liderança</li>
+            <li class="competencia-item">Engajamento estudantil</li>
+            <li class="competencia-item">Hardware/Sistemas Operacionais</li>
+            <li class="competencia-item">Lógica de programação</li>
+            <li class="competencia-item">Scripts e Automação via APIs</li>
+            <li class="competencia-item">Cloud Computing (AWS)</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- Contatos -->
+      <section id="contatos" class="secao" aria-labelledby="titulo-contatos">
+        <div class="secao-moldura">
+          <p class="secao-numero" aria-hidden="true">09</p>
+          <h2 id="titulo-contatos" class="secao-titulo" tabindex="-1">Contatos</h2>
+          <p class="secao-descricao">Canais para falar com Pedro.</p>
+          <ul class="contatos-lista">
+            <li class="contato-item">
+              <span class="contato-rotulo">E-mail</span>
+              <a class="contato-link" href="mailto:credvale3@gmail.com">credvale3@gmail.com</a>
+            </li>
+            <li class="contato-item">
+              <span class="contato-rotulo">WhatsApp</span>
+              <a class="contato-link" href="https://wa.me/5575987025759" target="_blank" rel="noopener noreferrer">WhatsApp: (75) 98702-5759 <span class="externo-indicador" aria-label="(abre em nova aba)">(externo)</span></a>
+            </li>
+            <li class="contato-item">
+              <span class="contato-rotulo">Telefone</span>
+              <a class="contato-link" href="tel:+5575987025759">(75) 98702-5759</a>
+            </li>
+            <li class="contato-item">
+              <span class="contato-rotulo">LinkedIn</span>
+              <a class="contato-link" href="https://www.linkedin.com/in/pedrohenrique-peixoto88" target="_blank" rel="noopener noreferrer">www.linkedin.com/in/pedrohenrique-peixoto88 <span class="externo-indicador" aria-label="(abre em nova aba)">(externo)</span></a>
+            </li>
+            <li class="contato-item">
+              <span class="contato-rotulo">GitHub</span>
+              <a class="contato-link" href="https://github.com/88pedr" target="_blank" rel="noopener noreferrer">github.com/88pedr <span class="externo-indicador" aria-label="(abre em nova aba)">(externo)</span></a>
+            </li>
+          </ul>
+        </div>
+      </section>
+    </main>
+
+    <footer class="rodape">
+      <div class="rodape-inner">
+        <p class="rodape-texto">© 2026 Pedro Henrique Peixoto Cardoso — Portfólio RPG 8-bit</p>
+        <p class="rodape-texto rodape-menor">Feito com HTML, CSS, JavaScript e Python. Som e efeitos gerados localmente no navegador.</p>
+        <a class="rodape-voltar" href="#topo">Voltar ao topo</a>
+      </div>
+    </footer>
+  </div>
+
+  <noscript>
+    <style>#entrada{display:none!important}#portfolio{display:block!important}.audio-controle{display:none!important}</style>
+    <div class="noscript-aviso" role="alert">Este portfólio precisa de JavaScript para carregar os projetos e a experiência interativa.</div>
+  </noscript>
+
+  <script src="/app.js" defer></script>
+</body>
+</html>

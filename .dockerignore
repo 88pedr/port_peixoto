@@ -1,0 +1,36 @@
+# Git / metadados locais
+.git
+.gitignore
+
+# Segredos e ambiente local (passar por variáveis de ambiente no runtime)
+.env
+.env.*
+!.env.example
+
+# Python / caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.venv/
+venv/
+ENV/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# Estado local / ferramentas
+.maestro/
+.qa-copilot-profile-*/
+
+# QA / documentação / artefatos locais (não necessários para executar a app)
+qa/
+arquitetura/
+pesquisa/
+tests/
+README.md
+*.log

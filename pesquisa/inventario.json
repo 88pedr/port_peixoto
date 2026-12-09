@@ -1,0 +1,103 @@
+{
+  "consulta": "2026-12-08T21:22:32-03:00",
+  "paginas": [
+    "https://api.github.com/users/88pedr/repos?type=owner&sort=full_name&per_page=100&page=1"
+  ],
+  "repositorios": [
+    {
+      "name": "automation_for_windows",
+      "html_url": "https://github.com/88pedr/automation_for_windows",
+      "description": "Automação para formatação na bancada",
+      "fork": false,
+      "languages": {}
+    },
+    {
+      "name": "AWS_Developer",
+      "html_url": "https://github.com/88pedr/AWS_Developer",
+      "description": "As an AWS Student Leader, here is my progress in studying AWS.",
+      "fork": false,
+      "languages": {
+        "Shell": 415
+      }
+    },
+    {
+      "name": "class-notes-",
+      "html_url": "https://github.com/88pedr/class-notes-",
+      "description": "algumas anotações de aula",
+      "fork": false,
+      "languages": {
+        "TeX": 22550,
+        "HTML": 3890
+      }
+    },
+    {
+      "name": "IA_AGENTS_DEVELOPER",
+      "html_url": "https://github.com/88pedr/IA_AGENTS_DEVELOPER",
+      "description": "Desenvolvimento de software com time de agentes de ia",
+      "fork": false,
+      "languages": {}
+    },
+    {
+      "name": "Learning-the-C-language",
+      "html_url": "https://github.com/88pedr/Learning-the-C-language",
+      "description": "Atualmente, estou matriculado(a) na disciplina de Linguagem de Programação I, cujo conteúdo ministrado pela docente tem como foco a linguagem C. Usando seu compilador pessoal para estudarmos a linguagem.",
+      "fork": false,
+      "languages": {
+        "C": 69771
+      }
+    },
+    {
+      "name": "Project-RPG_website",
+      "html_url": "https://github.com/88pedr/Project-RPG_website",
+      "description": null,
+      "fork": false,
+      "languages": {
+        "Python": 579,
+        "HTML": 473
+      },
+      "readme": {
+        "url": "https://github.com/88pedr/Project-RPG_website/blob/main/README.md",
+        "blob_sha": "ed6ffd4020d34608b4101197cd94723efbef583f"
+      }
+    },
+    {
+      "name": "projeto_planilha",
+      "html_url": "https://github.com/88pedr/projeto_planilha",
+      "description": "planilha para gestão financeira com python",
+      "fork": false,
+      "languages": {
+        "Python": 23555,
+        "CSS": 3171,
+        "Dockerfile": 353
+      }
+    },
+    {
+      "name": "Scratch_Projects_introdution_a_programmer",
+      "html_url": "https://github.com/88pedr/Scratch_Projects_introdution_a_programmer",
+      "description": "tive a materia de introdução a programação aqui alguns do projetos que tive que construir",
+      "fork": false,
+      "languages": {}
+    },
+    {
+      "name": "skills-introduction-to-git",
+      "html_url": "https://github.com/88pedr/skills-introduction-to-git",
+      "description": "Exercise: Introduction to Git",
+      "fork": false,
+      "languages": {
+        "Shell": 10246,
+        "JavaScript": 9897,
+        "CSS": 2537,
+        "HTML": 1800
+      }
+    },
+    {
+      "name": "study-of-the-PYTHON-linguage",
+      "html_url": "https://github.com/88pedr/study-of-the-PYTHON-linguage",
+      "description": "my new journey in my career",
+      "fork": false,
+      "languages": {
+        "Jupyter Notebook": 65285
+      }
+    }
+  ]
+}
