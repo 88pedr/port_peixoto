@@ -5,104 +5,27 @@ import json
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 
+# A amostra histórica é usada somente pelo simulador iniciado pelo QA.
+fixture = Path(__file__).resolve().parents[1] / "pesquisa" / "inventario.json"
+with fixture.open(encoding="utf-8") as arquivo:
+    amostra = json.load(arquivo)["repositorios"]
+
 SAMPLE_REPOS = [
     {
-        "id": 1001,
-        "name": "automation_for_windows",
-        "html_url": "https://github.com/88pedr/automation_for_windows",
-        "description": "Automação para formatação na bancada",
-        "fork": False,
+        "id": repo_id,
+        "name": repo["name"],
+        "html_url": repo["html_url"],
+        "description": repo["description"],
+        "fork": repo["fork"],
         "default_branch": "main",
-    },
-    {
-        "id": 1002,
-        "name": "AWS_Developer",
-        "html_url": "https://github.com/88pedr/AWS_Developer",
-        "description": "As an AWS Student Leader, here is my progress in studying AWS.",
-        "fork": False,
-        "default_branch": "main",
-    },
-    {
-        "id": 1003,
-        "name": "class-notes-",
-        "html_url": "https://github.com/88pedr/class-notes-",
-        "description": "algumas anotações de aula",
-        "fork": False,
-        "default_branch": "main",
-    },
-    {
-        "id": 1004,
-        "name": "IA_AGENTS_DEVELOPER",
-        "html_url": "https://github.com/88pedr/IA_AGENTS_DEVELOPER",
-        "description": "Desenvolvimento de software com time de agentes de ia",
-        "fork": False,
-        "default_branch": "main",
-    },
-    {
-        "id": 1005,
-        "name": "Learning-the-C-language",
-        "html_url": "https://github.com/88pedr/Learning-the-C-language",
-        "description": "Atualmente, estou matriculado(a) na disciplina de Linguagem de Programação I, cujo conteúdo ministrado pela docente tem como foco a linguagem C. Usando seu compilador pessoal para estudarmos a linguagem.",
-        "fork": False,
-        "default_branch": "main",
-    },
-    {
-        "id": 1006,
-        "name": "Project-RPG_website",
-        "html_url": "https://github.com/88pedr/Project-RPG_website",
-        "description": None,
-        "fork": False,
-        "default_branch": "main",
-    },
-    {
-        "id": 1007,
-        "name": "projeto_planilha",
-        "html_url": "https://github.com/88pedr/projeto_planilha",
-        "description": "planilha para gestão financeira com python",
-        "fork": False,
-        "default_branch": "main",
-    },
-    {
-        "id": 1008,
-        "name": "Scratch_Projects_introdution_a_programmer",
-        "html_url": "https://github.com/88pedr/Scratch_Projects_introdution_a_programmer",
-        "description": "tive a materia de introdução a programação aqui alguns do projetos que tive que construir",
-        "fork": False,
-        "default_branch": "main",
-    },
-    {
-        "id": 1009,
-        "name": "skills-introduction-to-git",
-        "html_url": "https://github.com/88pedr/skills-introduction-to-git",
-        "description": "Exercise: Introduction to Git",
-        "fork": False,
-        "default_branch": "main",
-    },
-    {
-        "id": 1010,
-        "name": "study-of-the-PYTHON-linguage",
-        "html_url": "https://github.com/88pedr/study-of-the-PYTHON-linguage",
-        "description": "my new journey in my career",
-        "fork": False,
-        "default_branch": "main",
-    },
+    }
+    for repo_id, repo in enumerate(amostra, start=1001)
 ]
-
-LANGUAGES = {
-    "automation_for_windows": {},
-    "AWS_Developer": {"Shell": 415},
-    "class-notes-": {"TeX": 22550, "HTML": 3890},
-    "IA_AGENTS_DEVELOPER": {},
-    "Learning-the-C-language": {"C": 69771},
-    "Project-RPG_website": {"Python": 579, "HTML": 473},
-    "projeto_planilha": {"Python": 23555, "CSS": 3171, "Dockerfile": 353},
-    "Scratch_Projects_introdution_a_programmer": {},
-    "skills-introduction-to-git": {"Shell": 10246, "JavaScript": 9897, "CSS": 2537, "HTML": 1800},
-    "study-of-the-PYTHON-linguage": {"Jupyter Notebook": 65285},
-}
+LANGUAGES = {repo["name"]: repo["languages"] for repo in amostra}
 
 README_RPG = "# Project-RPG_website\n\nProjeto de site de RPG\n"
 
@@ -175,8 +98,11 @@ class Handler(BaseHTTPRequestHandler):
         if headers:
             for k, v in headers.items():
                 self.send_header(k, v)
-        self.end_headers()
-        self.wfile.write(body)
+        try:
+            self.end_headers()
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError):
+            pass  # O cliente pode ter encerrado a conexão pelo timeout.
 
     def _send_text(self, status: int, text: str, headers: dict[str, str] | None = None) -> None:
         body = text.encode("utf-8")
@@ -207,6 +133,7 @@ class Handler(BaseHTTPRequestHandler):
                 "limite",
                 "fork",
                 "parcial",
+                "lento",
                 "readme_ausente",
                 "readme_lacuna",
             }
@@ -256,6 +183,8 @@ class Handler(BaseHTTPRequestHandler):
             query = parse_qs(parsed.query)
             page = int((query.get("page", ["1"]) or ["1"])[0])
             per_page = int((query.get("per_page", ["100"]) or ["100"])[0])
+            if scenario == "lento" and page == 2:
+                time.sleep(self.server.atraso_segundos)
             repos = _repos_for_scenario(scenario)
 
             # split in two pages for amostra/fork/parcial
@@ -328,9 +257,13 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Simulador local da API do GitHub para o portfólio.")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8011)
+    parser.add_argument("--atraso-segundos", type=float, default=3.0, help="Atraso da página 2 no cenário lento (0–60 s)")
     args = parser.parse_args()
+    if not 0 <= args.atraso_segundos <= 60:
+        parser.error("atraso deve estar entre 0 e 60 segundos")
 
     server = ThreadingHTTPServer((args.host, args.port), Handler)
+    server.atraso_segundos = args.atraso_segundos
     print(f"GitHub stub rodando em http://{args.host}:{args.port} (cenario=amostra)")
     try:
         server.serve_forever()

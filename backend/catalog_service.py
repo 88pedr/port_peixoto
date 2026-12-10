@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import logging
+import math
 import re
 import threading
+import time
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Any
@@ -11,11 +14,15 @@ from .github_client import (
     Clock,
     GitHubClient,
     GitHubRateLimit,
+    GitHubTimeout,
     GitHubUnavailable,
     RepoData,
     SystemClock,
 )
 from .models import CacheInfo, CatalogoSucesso, Estatistica, Falha, Projeto
+
+
+logger = logging.getLogger("uvicorn.error.catalogo")
 
 
 def _iso_utc(dt: datetime) -> str:
@@ -119,38 +126,23 @@ class CatalogService:
     def _build_project(self, repo: RepoData) -> Projeto:
         description = repo.description if (repo.description and repo.description.strip()) else None
         if description:
-            return Projeto(
-                name=repo.name,
-                html_url=repo.html_url,
-                fork=repo.fork,
-                description=description,
-                resumo=description.strip(),
-                origem_resumo="descricao",
-                fonte_resumo=repo.html_url,
-                languages=repo.languages,
-            )
-
-        readme_summary = extract_readme_summary(repo.readme_text, repo.name)
-        if readme_summary:
-            return Projeto(
-                name=repo.name,
-                html_url=repo.html_url,
-                fork=repo.fork,
-                description=None,
-                resumo=readme_summary,
-                origem_resumo="readme",
-                fonte_resumo=repo.readme_url or repo.html_url,
-                languages=repo.languages,
-            )
+            resumo = description.strip()
+            origem = "descricao"
+            fonte = repo.html_url
+        else:
+            readme = extract_readme_summary(repo.readme_text, repo.name)
+            resumo = readme or "Finalidade não documentada"
+            origem = "readme" if readme else "lacuna"
+            fonte = (repo.readme_url or repo.html_url) if readme else None
 
         return Projeto(
             name=repo.name,
             html_url=repo.html_url,
             fork=repo.fork,
-            description=None,
-            resumo="Finalidade não documentada",
-            origem_resumo="lacuna",
-            fonte_resumo=None,
+            description=description,
+            resumo=resumo,
+            origem_resumo=origem,
+            fonte_resumo=fonte,
             languages=repo.languages,
         )
 
@@ -203,6 +195,7 @@ class CatalogService:
         expira_em = _iso_utc(now + timedelta(seconds=self.settings.cache_ttl_seconds))
         return CatalogoSucesso(
             owner=self.settings.github_username,
+            fonte="github" if self.settings.github_api_base.rstrip("/") in {"https://api.github.com", "https://api.github.com:443"} else "alternativa",
             projetos=projects,
             total=len(projects),
             linguagens=stats,
@@ -259,6 +252,7 @@ class CatalogService:
                     expira_em=_iso_utc(self._cache.expira_em_dt),
                 )
                 cached.aviso = None
+                logger.info("catalogo cache=atual origem_consultada=false")
                 return 200, cached, {}
 
             # Known rate-limit block: don't consult provider again
@@ -278,21 +272,25 @@ class CatalogService:
 
             # Backoff curto após falha (evita martelar origem em 503/erros transitórios)
             if self._is_failure_backoff(now) and self._last_failure is not None:
+                logger.info("catalogo espera cache=%s origem_consultada=false tentar_em=%s",
+                            "desatualizado" if self._cache else "vazio", self._last_failure.tentar_em)
                 if self._cache is not None:
                     return 200, self._stale_from_cache(self._last_failure), {}
-                retry_after = max(0, int((self._failure_retry_until - now).total_seconds())) if self._failure_retry_until else self._failure_retry_seconds()
+                retry_after = max(0, math.ceil((self._failure_retry_until - now).total_seconds())) if self._failure_retry_until else self._failure_retry_seconds()
                 headers = {"Retry-After": str(retry_after)}
                 failure = self._last_failure
                 if failure.tentar_em is None and self._failure_retry_until is not None:
-                    failure = Falha(codigo=failure.codigo, mensagem=failure.mensagem, tentar_em=_iso_utc(self._failure_retry_until))
+                    failure = Falha(codigo=failure.codigo, mensagem=failure.mensagem, tentar_em=self._failure_retry_until.isoformat())
                 return 503, {"erro": failure.model_dump()}, headers
 
             # Need refresh (expired or no cache)
+            started = time.monotonic()
             try:
                 if hasattr(self.client, "begin_collection"):
                     self.client.begin_collection()
                 fresh = self._fetch_catalog()
             except Exception as exc:
+                now = self._now()
                 failure = self._failure_from_exception(exc)
                 # register block if rate limited
                 if isinstance(exc, GitHubRateLimit):
@@ -322,10 +320,14 @@ class CatalogService:
                     self._last_failure = Falha(
                         codigo=failure.codigo,
                         mensagem=failure.mensagem,
-                        tentar_em=_iso_utc(self._failure_retry_until),
+                        tentar_em=self._failure_retry_until.isoformat(),
                     )
                     failure = self._last_failure
 
+                logger.warning("catalogo falha=%s duracao_ms=%.1f cache=%s tentar_em=%s",
+                               "timeout" if isinstance(exc, (GitHubTimeout, TimeoutError)) else failure.codigo,
+                               (time.monotonic() - started) * 1000,
+                               "desatualizado" if self._cache else "vazio", failure.tentar_em)
                 if self._cache is not None:
                     return 200, self._stale_from_cache(failure), {}
 
@@ -344,7 +346,7 @@ class CatalogService:
 
                 headers = {}
                 if self._failure_retry_until is not None:
-                    headers["Retry-After"] = str(max(0, int((self._failure_retry_until - now).total_seconds())))
+                    headers["Retry-After"] = str(max(0, math.ceil((self._failure_retry_until - now).total_seconds())))
                 return 503, {"erro": failure.model_dump()}, headers
 
             # success
@@ -360,5 +362,7 @@ class CatalogService:
             self._last_rate_limit = None
             self._failure_retry_until = None
             self._last_failure = None
+            logger.info("catalogo coleta=sucesso cache=atual projetos=%d duracao_ms=%.1f",
+                        fresh.total, (time.monotonic() - started) * 1000)
             result = fresh.model_copy(deep=True)
             return 200, result, {}

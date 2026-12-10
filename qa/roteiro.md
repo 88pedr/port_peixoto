@@ -97,3 +97,38 @@ curl -i http://127.0.0.1:8000/rota-inexistente
 ## Evidencia minima
 
 Guardar no log da execucao: servidor iniciado em localhost; PUT do cenário; status e corpo de cada GET; chamadas do stub; datas consultado_em/expira_em; largura de 320 px; resultado de teclado; instantes de audio visual e ganho; POST/404; e links externos observados.
+
+## Timeout real na segunda página
+
+Na raiz do projeto, com Google Chrome disponível como `google-chrome` e um ambiente virtual Python ativo, execute:
+
+```bash
+python -m pip install -r requirements.txt websockets
+python qa/validar_timeout.py > qa/evidencias-timeout.json
+python -m json.tool --no-ensure-ascii qa/evidencias-timeout.json
+```
+
+O teste inicia e encerra seu próprio Chrome e processos em loopback. Precisa das portas livres 18211 (origem), 18201 e 18202 (backends independentes) e 18222 (Chrome). Se Chrome/CDP e backend utilizarem ambientes Python diferentes, execute o script com o Python que tem websockets e defina BACKEND_PYTHON para o executável do ambiente com FastAPI.
+
+O cenário `lento` atrasa a segunda página em 2 s. Com GITHUB_TIMEOUT_SECONDS=1.1, GITHUB_COLLECT_TIMEOUT_SECONDS=10, CACHE_TTL_SECONDS=3 e FAILURE_RETRY_SECONDS=4, a página 1 termina e a página 2 excede o limite por chamada. O cliente converte o timeout de transporte em GitHubTimeout, subclasse de GitHubUnavailable. O serviço preserva o contrato público de indisponibilidade. A evidência contém a mensagem visível, cartões, código HTTP do recurso no navegador, chamadas à origem, prazo e logs. A recuperação é acionada pelo botão **Tentar novamente** depois de liberado. O cenário fork distingue a nova coleta pela presença do décimo primeiro cartão.
+
+Para acompanhar manualmente, em terminais separados:
+
+```bash
+python -m tests.github_stub --host 127.0.0.1 --port 18211 --atraso-segundos 2
+```
+
+```bash
+GITHUB_API_BASE=http://127.0.0.1:18211 GITHUB_TIMEOUT_SECONDS=1.1 GITHUB_COLLECT_TIMEOUT_SECONDS=10 CACHE_TTL_SECONDS=3 FAILURE_RETRY_SECONDS=4 python -m uvicorn backend.main:app --host 127.0.0.1 --port 18201 --no-access-log
+```
+
+```bash
+curl -fsS -X PUT --data lento http://127.0.0.1:18211/cenario
+curl -i http://127.0.0.1:18201/api/v1/catalogo
+curl -fsS http://127.0.0.1:18211/__calls__
+curl -fsS -X PUT --data fork http://127.0.0.1:18211/cenario
+```
+
+Abra http://localhost:18201/ e use a nova tentativa após o prazo. O terminal do Uvicorn mostra as linhas `catalogo pagina=`, `falha=timeout`, `origem_consultada=false` e `coleta=sucesso`. Os registros do catálogo incluem apenas campos selecionados, sem URL, cabeçalhos, token ou corpo. O controle PUT do simulador zera seu contador. Para o cache vencido, use um processo novo, consulte primeiro no cenário amostra, aguarde mais de 3 s e repita a sequência com lento.
+
+**Oito leituras concorrentes no ensaio anterior.** O arquivo de chamadas daquele ensaio registrou 1 GET da página 1 e 1 da página 2, totalizando 2 chamadas de listagem. Somando as 10 consultas de linguagens e 1 de README, foram 13 chamadas de dados à origem. O GET de inspeção do próprio simulador fica fora da contagem.

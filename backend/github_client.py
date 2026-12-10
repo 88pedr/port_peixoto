@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -13,6 +14,9 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 from .config import Settings
 
 
+logger = logging.getLogger("uvicorn.error.catalogo")
+
+
 class GitHubClientError(Exception):
     pass
 
@@ -20,6 +24,10 @@ class GitHubClientError(Exception):
 @dataclass
 class GitHubUnavailable(GitHubClientError):
     message: str = "GitHub indisponível no momento."
+
+
+class GitHubTimeout(GitHubUnavailable):
+    pass
 
 
 @dataclass
@@ -154,7 +162,7 @@ class GitHubClient:
     def _check_budget(self) -> None:
         deadline = self._collection_deadline_monotonic
         if deadline is not None and time.monotonic() >= deadline:
-            raise GitHubUnavailable("Tempo limite da coleta excedido.")
+            raise GitHubTimeout("Tempo limite da coleta excedido.")
 
     def _remaining_timeout(self) -> float:
         """Timeout efetivo desta chamada, respeitando o orçamento total."""
@@ -164,7 +172,7 @@ class GitHubClient:
             return per_call
         remaining = deadline - time.monotonic()
         if remaining <= 0:
-            raise GitHubUnavailable("Tempo limite da coleta excedido.")
+            raise GitHubTimeout("Tempo limite da coleta excedido.")
         return min(per_call, remaining)
 
     def _read_limited(self, resp: Any) -> bytes:
@@ -281,6 +289,8 @@ class GitHubClient:
                 resp_headers = {k.lower(): v for k, v in (e.headers.items() if e.headers else [])}
                 return raw, resp_headers, e.code, current
             except (URLError, TimeoutError, ValueError, OSError) as e:
+                if isinstance(getattr(e, "reason", e), TimeoutError):
+                    raise GitHubTimeout("Tempo limite da requisição excedido.") from e
                 raise GitHubUnavailable("Não foi possível contatar o GitHub.") from e
         raise GitHubUnavailable("Excesso de redirecionamentos.")
 
@@ -372,7 +382,11 @@ class GitHubClient:
                 raise GitHubUnavailable("Limite de páginas da coleta excedido.")
             if not self._is_trusted_api_url(url):
                 raise GitHubUnavailable("URL de paginação fora da origem confiável.")
-            body, headers, _status = self._request_json(url)
+            started = time.monotonic()
+            try:
+                body, headers, _status = self._request_json(url)
+            finally:
+                logger.info("catalogo pagina=%d duracao_ms=%.1f", pages_fetched, (time.monotonic() - started) * 1000)
             if not isinstance(body, list):
                 raise GitHubUnavailable("Resposta inválida do GitHub (lista esperada).")
             for item in body:
@@ -477,8 +491,10 @@ class GitHubClient:
                 if e.code == 404:
                     return None
                 raise GitHubUnavailable("Não foi possível ler o README.")
-            except (URLError, TimeoutError, OSError):
-                raise GitHubUnavailable("Não foi possível ler o README.")
+            except (URLError, TimeoutError, OSError) as e:
+                if isinstance(getattr(e, "reason", e), TimeoutError):
+                    raise GitHubTimeout("Tempo limite da requisição excedido.") from e
+                raise GitHubUnavailable("Não foi possível ler o README.") from e
             if status >= 400:
                 if status == 404:
                     return None

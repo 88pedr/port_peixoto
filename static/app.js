@@ -14,16 +14,18 @@
     audioUnavailableReason: '',
 
     catalog: null,
-    catalogOwner: '',
     catalogLoading: false,
     catalogReady: false,
     rankingMode: 'bytes',
     retryTimerId: null,
+    catalogRefreshTimer: null,
+    catalogRefreshAt: 0,
     lastTentarEm: null,
 
     entryStarted: false,
     entryDone: false,
     entryRunId: null,
+    entrySkipped: false,
     visualsReady: false,
     restoring: false,
   };
@@ -92,6 +94,7 @@
   const elEntradaCena = document.getElementById('entrada-cena');
   const elMoldura = document.getElementById('entrada-moldura');
   const elEntradaStatus = document.getElementById('entrada-status');
+  const btnPularEntrada = document.getElementById('btn-pular-entrada');
   const elAudioStatus = document.getElementById('audio-status');
   const elCanvas = document.getElementById('fx-canvas');
   const btnSom = document.getElementById('btn-som');
@@ -422,7 +425,7 @@
     ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
   }
 
-  function drawPedro(ctx, cx, cy, pose, scale) {
+  function drawPedro(ctx, cx, cy, pose, scale, frame) {
     // Pixel art original simples: Pedro com crachá TI
     const s = scale;
     const p = (dx, dy, w, h, color) => drawPixelRect(ctx, cx + dx * s, cy + dy * s, w * s, h * s, color);
@@ -443,68 +446,210 @@
     let armDy = 0;
     let legSpread = 0;
     let lean = 0;
-    if (pose === 'anticipation') {
-      armDx = -2; armDy = 1; legSpread = 1; lean = -1;
+    let bob = 0;
+    let front = false;
+    let mouthOpen = false;
+    let eyesClosed = false;
+
+    const f = frame || 0;
+
+    if (pose === 'walk') {
+      // 4 frames de caminhada
+      const step = f % 4;
+      if (step === 0) { legSpread = -2; armDx = 2; armDy = -1; bob = 0; lean = 0; }
+      if (step === 1) { legSpread = 0; armDx = 0; armDy = 0; bob = -1; lean = 1; }
+      if (step === 2) { legSpread = 2; armDx = -2; armDy = 1; bob = 0; lean = 0; }
+      if (step === 3) { legSpread = 0; armDx = 0; armDy = 0; bob = -1; lean = 1; }
+    } else if (pose === 'turn') {
+      // frames de virada (perfil -> 3/4 -> frente)
+      if (f === 0) { lean = 0; bob = 0; }
+      if (f === 1) { lean = 0; bob = -1; front = false; } // 3/4
+      if (f >= 2) { front = true; bob = 0; }
+    } else if (pose === 'laugh') {
+      front = true;
+      const step = f % 4;
+      bob = (step === 0 || step === 2) ? -1 : 0;
+      armDx = (step === 1 || step === 3) ? 1 : -1;
+      armDy = (step === 0 || step === 2) ? -1 : 0;
+      mouthOpen = (step === 1 || step === 3);
+      eyesClosed = (step === 1 || step === 3);
+    } else if (pose === 'anticipation') {
+      front = true;
+      armDx = -2; armDy = 1; legSpread = 1; lean = -1; bob = 0;
     } else if (pose === 'impact') {
-      armDx = 6; armDy = -2; legSpread = 2; lean = 2;
+      front = true;
+      armDx = 6; armDy = -2; legSpread = 2; lean = 2; bob = 0;
+    } else if (pose === 'front') {
+      front = true;
+    } else {
+      // rest/profile
+      front = false;
     }
 
     // shadow
     p(-10 + lean, 28, 20, 2, 'rgba(0,0,0,0.35)');
 
     // legs
-    p(-6 - legSpread + lean, 16, 4, 10, pants);
-    p(2 + legSpread + lean, 16, 4, 10, pants);
-    // shoes
-    p(-7 - legSpread + lean, 25, 5, 3, shoe);
-    p(2 + legSpread + lean, 25, 5, 3, shoe);
+    if (pose === 'walk') {
+      const step = f % 4;
+      if (step === 0) {
+        p(-6 + lean, 16 + bob, 4, 10, pants);
+        p(2 + lean, 16 + bob, 4, 10, pants);
+        p(-8 + lean, 25 + bob, 5, 3, shoe);
+        p(3 + lean, 25 + bob, 5, 3, shoe);
+      } else if (step === 1) {
+        p(-5 + lean, 16 + bob, 4, 10, pants);
+        p(1 + lean, 16 + bob, 4, 10, pants);
+        p(-6 + lean, 25 + bob, 5, 3, shoe);
+        p(1 + lean, 25 + bob, 5, 3, shoe);
+      } else if (step === 2) {
+        p(-4 + lean, 16 + bob, 4, 10, pants);
+        p(3 + lean, 16 + bob, 4, 10, pants);
+        p(-4 + lean, 25 + bob, 5, 3, shoe);
+        p(5 + lean, 25 + bob, 5, 3, shoe);
+      } else {
+        p(-5 + lean, 16 + bob, 4, 10, pants);
+        p(1 + lean, 16 + bob, 4, 10, pants);
+        p(-6 + lean, 25 + bob, 5, 3, shoe);
+        p(1 + lean, 25 + bob, 5, 3, shoe);
+      }
+    } else {
+      p(-6 - legSpread + lean, 16 + bob, 4, 10, pants);
+      p(2 + legSpread + lean, 16 + bob, 4, 10, pants);
+      p(-7 - legSpread + lean, 25 + bob, 5, 3, shoe);
+      p(2 + legSpread + lean, 25 + bob, 5, 3, shoe);
+    }
 
     // torso
-    p(-7 + lean, 4, 14, 13, shirt);
+    p(-7 + lean, 4 + bob, 14, 13, shirt);
     // collar/detail
-    p(-1 + lean, 4, 2, 2, '#4f8dff');
+    p(-1 + lean, 4 + bob, 2, 2, '#4f8dff');
 
     // badge TI
-    p(2 + lean, 9, 5, 4, badge);
-    // "TI" pixels (simplificado)
-    p(3 + lean, 10, 1, 2, badgeText);
-    p(4 + lean, 10, 2, 1, badgeText);
+    p(2 + lean, 9 + bob, 5, 4, badge);
+    p(3 + lean, 10 + bob, 1, 2, badgeText);
+    p(4 + lean, 10 + bob, 2, 1, badgeText);
 
     // belt
-    p(-7 + lean, 15, 14, 2, '#1f2340');
+    p(-7 + lean, 15 + bob, 14, 2, '#1f2340');
 
     // head
-    p(-5 + lean, -8, 10, 10, skin);
+    p(-5 + lean, -8 + bob, 10, 10, skin);
     // hair
-    p(-5 + lean, -9, 10, 3, hair);
-    p(-6 + lean, -7, 2, 4, hair);
-    p(4 + lean, -7, 2, 3, hair);
-    // eye
-    p(1 + lean, -4, 2, 2, eye);
-    // ear
-    p(-6 + lean, -3, 1, 2, skin);
+    p(-5 + lean, -9 + bob, 10, 3, hair);
+    p(-6 + lean, -7 + bob, 2, 4, hair);
+    p(4 + lean, -7 + bob, 2, 3, hair);
 
-    // left arm (back)
-    p(-10 + lean, 6 - armDy, 3, 8, shirt);
-    p(-10 + lean, 13 - armDy, 3, 2, skin);
-
-    // right arm (action arm)
-    if (pose === 'impact') {
-      // extended arm forward/down-right for slash
-      p(7 + lean, 5, 8, 3, shirt);
-      p(14 + lean, 4, 3, 3, skin);
-      // sword-like slash trail handled separately
+    if (front) {
+      // face front
+      if (eyesClosed) {
+        p(-2 + lean, -4 + bob, 2, 1, eye);
+        p(2 + lean, -4 + bob, 2, 1, eye);
+      } else {
+        p(-2 + lean, -5 + bob, 2, 2, eye);
+        p(2 + lean, -5 + bob, 2, 2, eye);
+      }
+      // mouth
+      if (mouthOpen) {
+        p(-1 + lean, -1 + bob, 4, 2, '#7a3a2a');
+        p(0 + lean, -1 + bob, 2, 1, '#f7a8a8');
+      } else {
+        p(-1 + lean, -1 + bob, 3, 1, '#7a3a2a');
+      }
     } else {
-      p(7 + lean + armDx, 6 + armDy, 3, 8, shirt);
-      p(7 + lean + armDx, 13 + armDy, 3, 2, skin);
+      // profile
+      p(1 + lean, -4 + bob, 2, 2, eye);
+      p(-6 + lean, -3 + bob, 1, 2, skin);
+      p(2 + lean, -1 + bob, 2, 1, '#7a3a2a');
+    }
+
+    // arms
+    if (pose === 'impact') {
+      // left arm
+      p(-10 + lean, 6 + bob, 3, 8, shirt);
+      p(-10 + lean, 13 + bob, 3, 2, skin);
+      // right arm extended
+      p(7 + lean, 5 + bob, 8, 3, shirt);
+      p(14 + lean, 4 + bob, 3, 3, skin);
+    } else if (pose === 'walk') {
+      const step = f % 4;
+      if (step === 0) {
+        p(-10 + lean, 6 + bob, 3, 8, shirt);
+        p(-10 + lean, 13 + bob, 3, 2, skin);
+        p(7 + lean, 7 + bob, 3, 7, shirt);
+        p(7 + lean, 13 + bob, 3, 2, skin);
+      } else if (step === 1) {
+        p(-9 + lean, 6 + bob, 3, 7, shirt);
+        p(-9 + lean, 12 + bob, 3, 2, skin);
+        p(7 + lean, 6 + bob, 3, 8, shirt);
+        p(7 + lean, 13 + bob, 3, 2, skin);
+      } else if (step === 2) {
+        p(-9 + lean, 7 + bob, 3, 7, shirt);
+        p(-9 + lean, 13 + bob, 3, 2, skin);
+        p(7 + lean, 5 + bob, 3, 8, shirt);
+        p(8 + lean, 12 + bob, 3, 2, skin);
+      } else {
+        p(-10 + lean, 6 + bob, 3, 8, shirt);
+        p(-10 + lean, 13 + bob, 3, 2, skin);
+        p(7 + lean, 6 + bob, 3, 8, shirt);
+        p(7 + lean, 13 + bob, 3, 2, skin);
+      }
+    } else if (pose === 'laugh') {
+      // arms up/down while laughing
+      const step = f % 4;
+      if (step === 1 || step === 3) {
+        p(-10 + lean, 3 + bob, 3, 6, shirt);
+        p(-11 + lean, 2 + bob, 3, 2, skin);
+        p(7 + lean, 3 + bob, 3, 6, shirt);
+        p(8 + lean, 2 + bob, 3, 2, skin);
+      } else {
+        p(-10 + lean, 6 + bob, 3, 8, shirt);
+        p(-10 + lean, 13 + bob, 3, 2, skin);
+        p(7 + lean, 6 + bob, 3, 8, shirt);
+        p(7 + lean, 13 + bob, 3, 2, skin);
+      }
+    } else {
+      // default/front/turn/anticipation
+      p(-10 + lean, 6 + bob - armDy, 3, 8, shirt);
+      p(-10 + lean, 13 + bob - armDy, 3, 2, skin);
+      if (pose === 'anticipation') {
+        p(7 + lean + armDx, 6 + bob + armDy, 3, 8, shirt);
+        p(7 + lean + armDx, 13 + bob + armDy, 3, 2, skin);
+      } else {
+        p(7 + lean, 6 + bob, 3, 8, shirt);
+        p(7 + lean, 13 + bob, 3, 2, skin);
+      }
     }
 
     // small accent pixels (TI vibe)
-    p(-9 + lean, 6, 1, 1, accent);
+    p(-9 + lean, 6 + bob, 1, 1, accent);
+  }
+
+  function drawSpeechBubble(ctx, x, y, text, scale) {
+    const s = scale;
+    const pad = 4 * s;
+    ctx.save();
+    ctx.font = `${Math.max(8, 4 * s)}px "Press Start 2P", monospace`;
+    ctx.textBaseline = 'top';
+    const m = ctx.measureText(text);
+    const w = Math.ceil(m.width + pad * 2);
+    const h = Math.ceil(6 * s + pad * 1.5);
+    const bx = Math.round(x - w / 2);
+    const by = Math.round(y - h);
+    ctx.fillStyle = '#f4f1de';
+    ctx.fillRect(bx, by, w, h);
+    ctx.strokeStyle = '#111';
+    ctx.lineWidth = Math.max(2, s);
+    ctx.strokeRect(bx, by, w, h);
+    // tail
+    ctx.fillStyle = '#f4f1de';
+    ctx.fillRect(Math.round(x - 2 * s), by + h, Math.round(4 * s), Math.round(2 * s));
+    ctx.fillStyle = '#111';
+    ctx.fillText(text, bx + pad, by + Math.round(2 * s));
+    ctx.restore();
   }
 
   function drawCover(ctx, w, h, split) {
-    // split: null or {offsetX, offsetY, progress}
     // cover base
     const bg = '#0f0e17';
     const panel = '#1a1830';
@@ -520,6 +665,14 @@
       ctx.strokeStyle = border;
       ctx.lineWidth = 4;
       ctx.strokeRect(16, 16, w - 32, h - 32);
+      // hint text
+      ctx.save();
+      ctx.fillStyle = '#ffcc4d';
+      ctx.font = '10px "Press Start 2P", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText('PEDRO HENRIQUE PEIXOTO CARDOSO', w / 2, h - 28);
+      ctx.restore();
       return;
     }
 
@@ -565,20 +718,23 @@
     ctx.restore();
   }
 
-  function drawDiagonalSlash(ctx, w, h) {
+  function drawDiagonalSlash(ctx, w, h, progress) {
+    const p = Math.max(0, Math.min(1, progress == null ? 1 : progress));
+    const x2 = w * p;
+    const y2 = h * p;
     ctx.save();
     ctx.strokeStyle = '#fff7c2';
     ctx.lineWidth = 6;
     ctx.lineCap = 'square';
     ctx.beginPath();
     ctx.moveTo(0, 0);
-    ctx.lineTo(w, h);
+    ctx.lineTo(x2, y2);
     ctx.stroke();
     ctx.strokeStyle = '#ffcc4d';
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(0, 0);
-    ctx.lineTo(w, h);
+    ctx.lineTo(x2, y2);
     ctx.stroke();
     ctx.restore();
   }
@@ -598,6 +754,8 @@
     elEntrada.classList.add('oculta');
     elEntrada.setAttribute('aria-hidden', 'true');
     elCanvas.style.display = 'none';
+    const skipBtn = document.getElementById('btn-pular-entrada');
+    if (skipBtn) skipBtn.style.display = 'none';
     setPortfolioInterativo(true);
   }
 
@@ -633,11 +791,37 @@
     revealPortfolioFinal();
   }
 
+  function skipEntry() {
+    if (state.entryDone) return;
+    // Cancela animação em andamento e revela imediatamente.
+    state.entrySkipped = true;
+    state.entryStarted = false;
+    recordLife('entrada-pulada', { runId: state.entryRunId || null });
+    revealPortfolioFinal();
+  }
+
   function runCutAnimation() {
     const start = performance.now();
-    const impactMs = 300;
-    const endMs = 850;
+    // Linha do tempo (ms)
+    const walkMs = 1600;      // caminhada da esquerda até o centro
+    const turnMs = 500;       // virada para frente
+    const laughMs = 1100;     // risada perceptível
+    const preCutMs = 350;     // antecipação antes do corte
+    const impactMs = 220;     // duração do golpe (slash desenhado)
+    const splitMs = 1000;     // abertura da tela
+    const settleMs = 120;     // pequeno respiro final
+    const tTurnStart = walkMs;
+    const tLaughStart = tTurnStart + turnMs;
+    const tPreCutStart = tLaughStart + laughMs;
+    const tImpactStart = tPreCutStart + preCutMs;
+    const tSplitStart = tImpactStart + impactMs;
+    const tEnd = tSplitStart + splitMs + settleMs;
+
     let impactDone = false;
+    let lastWalkFrame = -1;
+
+    // Expor duração para inspeção
+    window.__portfolio.entryDurationMs = tEnd;
 
     // Prepare: size canvas once
     sizeCanvas();
@@ -647,35 +831,85 @@
     elEntrada.classList.add('entrada-corte');
 
     function frame(now) {
+      if (state.entrySkipped || state.entryDone) return;
       const elapsed = now - start;
       const { ctx, w, h } = sizeCanvas();
 
       // clear
       ctx.clearRect(0, 0, w, h);
 
-      if (elapsed < impactMs) {
-        // Pose 1 (0-150) or Pose 2 (150-300)
-        drawCover(ctx, w, h, null);
-        const pose = elapsed < 150 ? 'rest' : 'anticipation';
-        drawPedro(ctx, w * 0.5, h * 0.52, pose, Math.max(3, Math.min(5, Math.floor(w / 180))));
-      } else if (!impactDone) {
-        // Primeiro quadro com a diagonal completa (referência de sincronização)
-        impactDone = true;
-        drawCover(ctx, w, h, null);
-        drawPedro(ctx, w * 0.5, h * 0.52, 'impact', Math.max(3, Math.min(5, Math.floor(w / 180))));
-        drawDiagonalSlash(ctx, w, h);
+      const scale = Math.max(3, Math.min(5, Math.floor(w / 180)));
+      const groundY = h * 0.56;
+      const startX = -w * 0.12;
+      const centerX = w * 0.5;
+      const walkProgress = Math.min(1, elapsed / walkMs);
+      // ease-out leve
+      const walkEase = 1 - Math.pow(1 - walkProgress, 3);
+      const walkX = startX + (centerX - startX) * walkEase;
 
-        // Registrar visual e som no mesmo tick do quadro
-        recordVisual('impacto-corte', { runId: state.entryRunId, elapsedMs: elapsed });
-        if (state.soundEnabled && state.audioCtx && state.audioCtx.state === 'running' && !state.audioUnavailable) {
-          playImpactOnce();
-        } else {
-          recordAudio('impacto', { kind: 'ignorado', reason: (!state.soundEnabled ? 'silenciado' : 'audio-nao-disponivel') });
+      if (elapsed < tTurnStart) {
+        // Caminhada (entrada pela esquerda)
+        drawCover(ctx, w, h, null);
+        const walkFrame = Math.floor(elapsed / 140) % 4; // mais quadros de caminhada
+        if (walkFrame !== lastWalkFrame) {
+          recordVisual('entrada-passos', { frame: walkFrame, elapsedMs: elapsed });
+          lastWalkFrame = walkFrame;
         }
-        // Mantém o quadro do impacto visível neste frame; a separação começa no próximo.
+        // pequena poeira nos pés em alguns frames
+        if (walkFrame % 2 === 0) {
+          ctx.fillStyle = 'rgba(255,255,255,0.12)';
+          ctx.fillRect(Math.round(walkX - 18 * scale), Math.round(groundY + 22 * scale), 6 * scale, 2 * scale);
+        }
+        drawPedro(ctx, walkX, groundY, 'walk', scale, walkFrame);
+      } else if (elapsed < tLaughStart) {
+        // Virada para frente
+        drawCover(ctx, w, h, null);
+        const turnElapsed = elapsed - tTurnStart;
+        const turnFrame = turnElapsed < 180 ? 0 : (turnElapsed < 340 ? 1 : 2);
+        recordVisual('entrada-virada', { frame: turnFrame, elapsedMs: elapsed });
+        // desenha personagem "de lado" e depois de frente para sugerir giro
+        if (turnFrame < 2) {
+          // 3/4: desenha com leve deslocamento
+          drawPedro(ctx, centerX, groundY, 'turn', scale, turnFrame);
+        } else {
+          drawPedro(ctx, centerX, groundY, 'front', scale, 0);
+        }
+      } else if (elapsed < tPreCutStart) {
+        // Risada perceptível
+        drawCover(ctx, w, h, null);
+        const laughElapsed = elapsed - tLaughStart;
+        const laughFrame = Math.floor(laughElapsed / 140) % 4; // quadros de risada
+        drawPedro(ctx, centerX, groundY, 'laugh', scale, laughFrame);
+        // balões de risada alternando
+        const bubblePhase = Math.floor(laughElapsed / 220) % 3;
+        const bubbleText = bubblePhase === 0 ? 'HA!' : (bubblePhase === 1 ? 'HA HA!' : 'HA HA HA!');
+        drawSpeechBubble(ctx, centerX + 24 * scale, groundY - 22 * scale, bubbleText, scale);
+        recordVisual('entrada-risada', { frame: laughFrame, elapsedMs: elapsed });
+      } else if (elapsed < tImpactStart) {
+        // Antecipação
+        drawCover(ctx, w, h, null);
+        drawPedro(ctx, centerX, groundY, 'anticipation', scale, 0);
+        recordVisual('entrada-antecipacao', { elapsedMs: elapsed });
+      } else if (elapsed < tSplitStart) {
+        // Golpe: primeiro quadro com diagonal completa sincroniza som + corte
+        drawCover(ctx, w, h, null);
+        drawPedro(ctx, centerX, groundY, 'impact', scale, 0);
+        const impactElapsed = elapsed - tImpactStart;
+        const slashProgress = Math.min(1, impactElapsed / 120);
+        drawDiagonalSlash(ctx, w, h, slashProgress);
+
+        if (!impactDone && slashProgress >= 1) {
+          impactDone = true;
+          recordVisual('impacto-corte', { runId: state.entryRunId, elapsedMs: elapsed });
+          if (state.soundEnabled && state.audioCtx && state.audioCtx.state === 'running' && !state.audioUnavailable) {
+            playImpactOnce();
+          } else {
+            recordAudio('impacto', { kind: 'ignorado', reason: (!state.soundEnabled ? 'silenciado' : 'audio-nao-disponivel') });
+          }
+        }
       } else {
-        // Split animation (from impact to end)
-        const t = Math.min(1, (elapsed - impactMs) / (endMs - impactMs));
+        // Split animation (revela o portfólio)
+        const t = Math.min(1, (elapsed - tSplitStart) / splitMs);
         const e = 1 - Math.pow(1 - t, 3);
         const maxOffsetX = w * 0.65;
         const maxOffsetY = h * 0.65;
@@ -688,13 +922,13 @@
         ctx.save();
         ctx.translate(offsetX, -offsetY);
         ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(w,0); ctx.lineTo(w,h); ctx.closePath(); ctx.clip();
-        drawPedro(ctx, w * 0.5, h * 0.52, 'impact', Math.max(3, Math.min(5, Math.floor(w / 180))));
+        drawPedro(ctx, centerX, groundY, 'impact', scale, 0);
         ctx.restore();
 
         ctx.save();
         ctx.translate(-offsetX, offsetY);
         ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(w,h); ctx.lineTo(0,h); ctx.closePath(); ctx.clip();
-        drawPedro(ctx, w * 0.5, h * 0.52, 'impact', Math.max(3, Math.min(5, Math.floor(w / 180))));
+        drawPedro(ctx, centerX, groundY, 'impact', scale, 0);
         ctx.restore();
 
         // bordas luminosas
@@ -711,8 +945,8 @@
         ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(w, h); ctx.stroke();
         ctx.restore();
 
-        if (elapsed >= endMs + 100) {
-          recordLife('animacao-fim', { runId: state.entryRunId, elapsedMs: elapsed });
+        if (elapsed >= tEnd) {
+          recordLife('animacao-fim', { runId: state.entryRunId, elapsedMs: elapsed, durationMs: tEnd });
           revealPortfolioFinal();
           return;
         }
@@ -721,9 +955,10 @@
       requestAnimationFrame(frame);
     }
 
-    recordVisual('entrada-inicio', { runId: state.entryRunId });
+    recordVisual('entrada-inicio', { runId: state.entryRunId, durationPlanejadaMs: tEnd });
     requestAnimationFrame(frame);
   }
+
   // ---------------------------
   // Catálogo (API)
   // ---------------------------
@@ -858,10 +1093,9 @@
 
   function renderProjetos(catalogo) {
     const projetos = Array.isArray(catalogo.projetos) ? catalogo.projetos : [];
-    const owner = typeof catalogo.owner === 'string' && catalogo.owner.trim()
-      ? catalogo.owner.trim()
-      : state.catalogOwner;
-    projetosMeta.textContent = `${catalogo.total ?? projetos.length} repositório(s) no catálogo.`;
+    const owner = catalogo.owner || '';
+    const fonte = { github: 'GitHub', alternativa: 'Fonte alternativa (QA ou proxy)' };
+    projetosMeta.textContent = `${projetos.length} repositório(s) · ${fonte[catalogo.fonte] || 'Fonte não informada'} · ${owner}`;
 
     if (projetos.length === 0) {
       projetosLista.innerHTML = '';
@@ -870,7 +1104,7 @@
     }
 
     projetosVazio.hidden = true;
-    projetosLista.innerHTML = projetos.map((p) => {
+    projetosLista.innerHTML = projetos.map((p, index) => {
       const nome = escapeHtml(p.name || '');
       const nomeCru = typeof p.name === 'string' ? p.name : '';
       const resumo = escapeHtml(p.resumo || 'Finalidade não documentada');
@@ -883,27 +1117,41 @@
         : '<span class="linguagem-tag vazia">Nenhuma linguagem detectada</span>';
 
       let fonteHtml = '';
+      let fonteDetalhe = 'Finalidade não documentada.';
       if (p.origem_resumo === 'descricao') {
         fonteHtml = '<span class="projeto-fonte">Resumo: descrição do repositório.</span>';
+        fonteDetalhe = 'Descrição do repositório.';
       } else if (p.origem_resumo === 'readme') {
         const fonteSegura = sanitizeGithubReadmeUrl(p.fonte_resumo, nomeCru, owner);
         if (fonteSegura) {
           fonteHtml = `<span class="projeto-fonte">Resumo: <a href="${escapeHtml(fonteSegura)}" target="_blank" rel="noopener noreferrer">README</a>.</span>`;
+          fonteDetalhe = `README: <a href="${escapeHtml(fonteSegura)}" target="_blank" rel="noopener noreferrer">${escapeHtml(fonteSegura)}</a>`;
         } else {
           fonteHtml = '<span class="projeto-fonte">Resumo: README.</span>';
+          fonteDetalhe = 'README do repositório.';
         }
       } else {
         fonteHtml = '<span class="projeto-fonte">Resumo: finalidade não documentada.</span>';
       }
 
       const linkProjetoHtml = urlSegura
-        ? `<a class="projeto-link" href="${escapeHtml(urlSegura)}">Abrir no GitHub <span class="externo-indicador" aria-label="(destino externo)">(externo)</span></a>`
+        ? `<a class="projeto-link" href="${escapeHtml(urlSegura)}" target="_blank" rel="noopener noreferrer">Abrir no GitHub <span class="externo-indicador" aria-label="(destino externo)">(externo)</span></a>`
         : '<span class="projeto-link-indisponivel" aria-label="Link do projeto indisponível">Link indisponível</span>';
 
+      const linguagensDetalhe = nomesLinguagens.length > 0
+        ? nomesLinguagens.map((l) => {
+            const bytes = Number(linguagens[l] || 0);
+            return `<li><span class="detalhe-lang-nome">${escapeHtml(l)}</span><span class="detalhe-lang-bytes">${bytes.toLocaleString('pt-BR')} bytes</span></li>`;
+          }).join('')
+        : '<li class="detalhe-vazio">Nenhuma linguagem detectada.</li>';
+
+      const detalhesId = `projeto-detalhes-${index}`;
+      const tituloId = `projeto-titulo-${index}`;
+
       return `
-        <article class="projeto-card">
+        <article class="projeto-card" tabindex="0" data-projeto-index="${index}" role="button" aria-labelledby="${tituloId}" aria-controls="${detalhesId}" aria-expanded="false">
           <div class="projeto-topo">
-            <h3 class="projeto-nome">${nome}</h3>
+            <h3 class="projeto-nome" id="${tituloId}">${nome}</h3>
             ${forkBadge}
           </div>
           <p class="projeto-resumo">${resumo}</p>
@@ -913,6 +1161,36 @@
           <div class="projeto-rodape">
             ${linkProjetoHtml}
             ${fonteHtml}
+          </div>
+          <p class="projeto-hint" aria-hidden="true">Enter: detalhes · ← → ↑ ↓: navegar</p>
+          <div class="projeto-detalhes" id="${detalhesId}" hidden>
+            <div class="projeto-detalhes-inner">
+              <p class="projeto-detalhes-titulo">Detalhes do projeto</p>
+              <dl class="projeto-detalhes-grid">
+                <div class="projeto-detalhes-item">
+                  <dt>Nome</dt>
+                  <dd>${nome}</dd>
+                </div>
+                <div class="projeto-detalhes-item">
+                  <dt>Tipo</dt>
+                  <dd>${p.fork ? 'Fork' : 'Repositório original'}</dd>
+                </div>
+                <div class="projeto-detalhes-item">
+                  <dt>Origem do resumo</dt>
+                  <dd>${fonteDetalhe}</dd>
+                </div>
+                <div class="projeto-detalhes-item">
+                  <dt>Linguagens (bytes)</dt>
+                  <dd>
+                    <ul class="detalhe-linguagens-lista">${linguagensDetalhe}</ul>
+                  </dd>
+                </div>
+              </dl>
+              <div class="projeto-detalhes-acoes">
+                ${linkProjetoHtml}
+                <button type="button" class="btn-pixel btn-secundario btn-fechar-detalhes" data-action="fechar-detalhes">Voltar ao cartão (←)</button>
+              </div>
+            </div>
           </div>
         </article>
       `;
@@ -979,12 +1257,277 @@
     }).join('');
   }
 
-  function renderCatalogo(catalogo) {
-    state.catalog = catalogo;
-    if (catalogo && typeof catalogo.owner === 'string' && catalogo.owner.trim()) {
-      state.catalogOwner = catalogo.owner.trim();
+  // --------------------------------------------------
+  // Navegação por teclado nos cartões de projeto
+  // --------------------------------------------------
+  function isTextInput(el) {
+    if (!el) return false;
+    if (el.isContentEditable) return true;
+    const tag = (el.tagName || '').toLowerCase();
+    if (tag === 'textarea' || tag === 'select') return true;
+    if (tag === 'input') {
+      const type = (el.getAttribute('type') || 'text').toLowerCase();
+      return !['button', 'submit', 'reset', 'checkbox', 'radio', 'range', 'color', 'file'].includes(type);
     }
-    renderProjetos(catalogo);
+    return false;
+  }
+
+  function getProjetoCards() {
+    return Array.from(projetosLista.querySelectorAll('.projeto-card'));
+  }
+
+  function getCardCenter(card) {
+    const r = card.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2, r };
+  }
+
+  function groupCardsByRows(cards) {
+    // Agrupa por linha visual usando tolerância baseada na altura.
+    const rows = [];
+    const sorted = cards.slice().sort((a, b) => {
+      const ra = a.getBoundingClientRect();
+      const rb = b.getBoundingClientRect();
+      if (Math.abs(ra.top - rb.top) > 8) return ra.top - rb.top;
+      return ra.left - rb.left;
+    });
+    sorted.forEach((card) => {
+      const r = card.getBoundingClientRect();
+      const row = rows.find((rw) => Math.abs(rw.top - r.top) <= Math.max(8, r.height * 0.35));
+      if (row) {
+        row.cards.push(card);
+        row.top = Math.min(row.top, r.top);
+      } else {
+        rows.push({ top: r.top, cards: [card] });
+      }
+    });
+    rows.forEach((row) => row.cards.sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left));
+    rows.sort((a, b) => a.top - b.top);
+    return rows;
+  }
+
+  function focusCard(card, options) {
+    if (!card) return false;
+    const preventScroll = !!(options && options.preventScroll);
+    card.focus({ preventScroll });
+    if (!preventScroll) {
+      const r = card.getBoundingClientRect();
+      const margin = 24;
+      const out = r.top < margin || r.bottom > (window.innerHeight - margin);
+      if (out) {
+        card.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+      }
+    }
+    return true;
+  }
+
+  function moveFocusInGrid(currentCard, direction) {
+    const cards = getProjetoCards();
+    if (cards.length === 0) return false;
+    const idx = cards.indexOf(currentCard);
+    if (idx === -1) return false;
+
+    if (direction === 'ArrowLeft') {
+      const prev = cards[idx - 1];
+      if (prev) { focusCard(prev); return true; }
+      return false;
+    }
+    if (direction === 'ArrowRight') {
+      const next = cards[idx + 1];
+      if (next) { focusCard(next); return true; }
+      return false;
+    }
+
+    const rows = groupCardsByRows(cards);
+    let rowIndex = -1;
+    let colIndex = -1;
+    rows.forEach((row, ri) => {
+      row.cards.forEach((c, ci) => {
+        if (c === currentCard) { rowIndex = ri; colIndex = ci; }
+      });
+    });
+    if (rowIndex === -1) return false;
+
+    const targetRow = direction === 'ArrowUp' ? rows[rowIndex - 1] : rows[rowIndex + 1];
+    if (!targetRow) return false;
+
+    const currentCenter = getCardCenter(currentCard).x;
+    let best = null;
+    let bestDist = Infinity;
+    targetRow.cards.forEach((c, ci) => {
+      const cx = getCardCenter(c).x;
+      const dist = Math.abs(cx - currentCenter);
+      const bias = Math.abs(ci - colIndex) * 0.5;
+      const score = dist + bias;
+      if (score < bestDist) { bestDist = score; best = c; }
+    });
+    if (best) { focusCard(best); return true; }
+    return false;
+  }
+
+  function openProjectDetails(card, trigger) {
+    if (!card) return;
+    const details = card.querySelector('.projeto-detalhes');
+    if (!details) return;
+    // fecha outros detalhes abertos
+    getProjetoCards().forEach((c) => {
+      if (c !== card) closeProjectDetails(c, { restoreFocus: false, restoreScroll: false });
+    });
+
+    if (!details.hidden) {
+      const closeBtn = details.querySelector('[data-action="fechar-detalhes"]');
+      if (closeBtn) closeBtn.focus({ preventScroll: true });
+      return;
+    }
+
+    card.dataset.originScrollY = String(window.scrollY || window.pageYOffset || 0);
+    details.hidden = false;
+    card.setAttribute('aria-expanded', 'true');
+    card.classList.add('detalhes-aberto');
+
+    const closeBtn = details.querySelector('[data-action="fechar-detalhes"]');
+    if (closeBtn) {
+      closeBtn.focus({ preventScroll: false });
+    }
+    if (trigger === 'keyboard') {
+      const r = card.getBoundingClientRect();
+      const margin = 16;
+      if (r.top < margin || r.bottom > window.innerHeight - margin) {
+        card.scrollIntoView({ block: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+      }
+    }
+  }
+
+  function closeProjectDetails(card, options) {
+    if (!card) return;
+    const details = card.querySelector('.projeto-detalhes');
+    if (!details || details.hidden) return;
+    const restoreFocus = !options || options.restoreFocus !== false;
+    const restoreScroll = !options || options.restoreScroll !== false;
+
+    details.hidden = true;
+    card.setAttribute('aria-expanded', 'false');
+    card.classList.remove('detalhes-aberto');
+
+    if (restoreScroll) {
+      const saved = Number(card.dataset.originScrollY);
+      if (!Number.isNaN(saved)) {
+        window.scrollTo({ top: saved, left: 0, behavior: 'auto' });
+      }
+    }
+    if (restoreFocus) {
+      focusCard(card, { preventScroll: true });
+      requestAnimationFrame(() => {
+        const r = card.getBoundingClientRect();
+        const margin = 24;
+        if (r.top < margin || r.bottom > (window.innerHeight - margin)) {
+          card.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'auto' });
+        }
+      });
+    }
+    delete card.dataset.originScrollY;
+  }
+
+  function isDetailsOpen(card) {
+    const details = card ? card.querySelector('.projeto-detalhes') : null;
+    return !!(details && !details.hidden);
+  }
+
+  function handleProjetosKeydown(e) {
+    const target = e.target;
+    if (isTextInput(target)) return; // preserva comportamento nativo em campos de texto
+
+    const card = target.closest ? target.closest('.projeto-card') : null;
+    if (!card || !projetosLista.contains(card)) return;
+
+    const key = e.key;
+
+    // Fechar detalhes: seta esquerda quando detalhes estão abertos
+    if (key === 'ArrowLeft' && isDetailsOpen(card)) {
+      const inDetails = !!(target.closest && target.closest('.projeto-detalhes'));
+      if (inDetails || target === card) {
+        e.preventDefault();
+        closeProjectDetails(card, { restoreFocus: true, restoreScroll: true });
+        return;
+      }
+    }
+
+    // Escape também fecha (acessibilidade)
+    if (key === 'Escape' && isDetailsOpen(card)) {
+      e.preventDefault();
+      closeProjectDetails(card, { restoreFocus: true, restoreScroll: true });
+      return;
+    }
+
+    // Enter/Space no cartão abre detalhes (não intercepta quando está em link/botão)
+    if ((key === 'Enter' || key === ' ') && target === card) {
+      e.preventDefault();
+      openProjectDetails(card, 'keyboard');
+      return;
+    }
+
+    // Botão fechar
+    if ((key === 'Enter' || key === ' ') && target.closest && target.closest('[data-action="fechar-detalhes"]')) {
+      e.preventDefault();
+      closeProjectDetails(card, { restoreFocus: true, restoreScroll: true });
+      return;
+    }
+
+    // Navegação por setas na grade
+    if (key === 'ArrowLeft' || key === 'ArrowRight' || key === 'ArrowUp' || key === 'ArrowDown') {
+      const inDetails = !!(target.closest && target.closest('.projeto-detalhes'));
+      if (inDetails) {
+        // Dentro dos detalhes, só Left fecha (tratado acima). Outras setas não navegam a grade.
+        return;
+      }
+      e.preventDefault();
+      moveFocusInGrid(card, key);
+      return;
+    }
+  }
+
+  function handleProjetosClick(e) {
+    const closeBtn = e.target.closest ? e.target.closest('[data-action="fechar-detalhes"]') : null;
+    if (closeBtn) {
+      const card = closeBtn.closest('.projeto-card');
+      if (card) closeProjectDetails(card, { restoreFocus: true, restoreScroll: true });
+      return;
+    }
+
+    const card = e.target.closest ? e.target.closest('.projeto-card') : null;
+    if (!card || !projetosLista.contains(card)) return;
+    if (e.target.closest('a, button, input, textarea, select, label')) return;
+    openProjectDetails(card, 'pointer');
+  }
+
+  function setupProjetosKeyboardNav() {
+    if (!projetosLista) return;
+    projetosLista.addEventListener('keydown', handleProjetosKeydown);
+    projetosLista.addEventListener('click', handleProjetosClick);
+  }
+
+  function renderCatalogo(catalogo) {
+    const anterior = state.catalog;
+    state.catalog = catalogo;
+    if (anterior?.owner !== catalogo.owner || anterior?.fonte !== catalogo.fonte ||
+        JSON.stringify(anterior?.projetos) !== JSON.stringify(catalogo.projetos)) {
+      const ativo = document.activeElement;
+      const cartao = ativo?.closest('.projeto-card');
+      const nome = cartao?.querySelector('.projeto-nome')?.textContent;
+      const aberto = cartao && isDetailsOpen(cartao);
+      const origemScroll = cartao?.dataset.originScrollY;
+      const controle = cartao ? Array.from(cartao.querySelectorAll('a,button')).indexOf(ativo) : -1;
+      renderProjetos(catalogo);
+      const novo = nome && getProjetoCards().find(c => c.querySelector('.projeto-nome').textContent === nome);
+      if (novo) {
+        if (aberto) {
+          novo.querySelector('.projeto-detalhes').hidden = false;
+          novo.setAttribute('aria-expanded', 'true');
+          novo.classList.add('detalhes-aberto');
+          novo.dataset.originScrollY = origemScroll;
+        }
+        (novo.querySelectorAll('a,button')[controle] || novo).focus({ preventScroll: true });
+      }
+    }
     renderLinguagens(catalogo);
   }
 
@@ -1004,20 +1547,14 @@
 
     if (estado === 'desatualizado') {
       const aviso = catalogo.aviso || {};
-      const codigo = aviso.codigo;
       const mensagemFalha = aviso.mensagem || 'Não foi possível atualizar o catálogo.';
       let detalhe = `Mostrando o último catálogo completo. Última atualização bem-sucedida: ${consultadoEm || 'data indisponível'}.`;
       detalhe += ` ${mensagemFalha}`;
 
-      if (codigo === 'limite_github') {
-        if (aviso.tentar_em) {
-          const hora = formatTimeLocal(aviso.tentar_em);
-          detalhe += ` Próxima tentativa a partir de ${hora} (horário local).`;
-          scheduleRetryEnable(aviso.tentar_em);
-        } else {
-          btnTentar.disabled = false;
-          clearRetryTimer();
-        }
+      if (aviso.tentar_em) {
+        const hora = formatTimeLocal(aviso.tentar_em);
+        detalhe += ` Próxima tentativa a partir de ${hora} (horário local).`;
+        scheduleRetryEnable(aviso.tentar_em);
       } else {
         btnTentar.disabled = false;
         clearRetryTimer();
@@ -1083,9 +1620,23 @@
     markCatalogReady();
   }
 
+  function programarAtualizacao() {
+    window.clearTimeout(state.catalogRefreshTimer);
+    const cache = state.catalog?.cache;
+    if (document.hidden || state.catalogLoading || !cache || cache.estado !== 'atual') return;
+    const expira = Date.parse(cache.expira_em);
+    if (!(expira > Date.parse(cache.consultado_em))) return; // TTL zero: apenas sob demanda.
+    // O servidor informa segundos inteiros. Aguarde o fim do segundo de expiração.
+    const espera = Math.max(0, state.catalogRefreshAt - performance.now());
+    state.catalogRefreshTimer = window.setTimeout(() => {
+      if (!document.hidden) carregarCatalogo();
+    }, Math.min(espera, 2147483647));
+  }
+
   async function carregarCatalogo() {
     if (state.catalogLoading) return;
     state.catalogLoading = true;
+    window.clearTimeout(state.catalogRefreshTimer);
     clearRetryTimer();
     btnTentar.disabled = true;
     setStatus('', 'Carregando projetos...', 'Consultando o catálogo local.');
@@ -1105,6 +1656,9 @@
       }
 
       if (resp.ok && payload && Array.isArray(payload.projetos)) {
+        const servidor = Date.parse(resp.headers.get('Date'));
+        const expira = Date.parse(payload.cache?.expira_em);
+        state.catalogRefreshAt = performance.now() + expira + 1000 - (Number.isFinite(servidor) ? servidor : Date.now());
         aplicarCatalogoSucesso(payload);
       } else {
         aplicarFalhaFria(resp.status, payload);
@@ -1119,6 +1673,7 @@
       });
     } finally {
       state.catalogLoading = false;
+      programarAtualizacao();
       // Se scheduleRetryEnable não desabilitou, garantir que botão fique utilizável
       if (!state.retryTimerId) {
         // mas só habilita se não estamos em bloqueio por tempo
@@ -1136,7 +1691,6 @@
       }
     }
   }
-
 
   // --------------------------------------------------
   // Ranking
@@ -1288,7 +1842,6 @@
       });
     });
   }
-
   function evaluateAudioBeforeEntry() {
     // Áudio nunca integra condição de prontidão.
     // Mas precisamos refletir bloqueio/indisponibilidade.
@@ -1391,12 +1944,21 @@
       handleSoundButtonClick();
     });
 
+    if (btnPularEntrada) {
+      btnPularEntrada.addEventListener('click', (e) => {
+        e.preventDefault();
+        skipEntry();
+      });
+    }
+
     btnTentar.addEventListener('click', () => {
       carregarCatalogo();
     });
 
     btnRankingBytes.addEventListener('click', () => setRankingMode('bytes'));
     btnRankingProjetos.addEventListener('click', () => setRankingMode('projetos'));
+
+    setupProjetosKeyboardNav();
 
     window.addEventListener('hashchange', () => {
       if (!elPortfolio.hidden) focusSectionFromHash(window.location.hash);
@@ -1438,6 +2000,7 @@
     });
 
     document.addEventListener('visibilitychange', () => {
+      programarAtualizacao();
       if (document.visibilityState === 'visible') {
         maybeStartEntry();
       }

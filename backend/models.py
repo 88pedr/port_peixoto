@@ -37,6 +37,7 @@ class Falha(BaseModel):
 
 class CatalogoSucesso(BaseModel):
     owner: str
+    fonte: Literal["github", "alternativa"]
     projetos: list[Projeto]
     total: int = Field(ge=0)
     linguagens: list[Estatistica]

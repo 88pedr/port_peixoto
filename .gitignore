@@ -29,3 +29,5 @@ build/
 # Estado de ferramentas / perfis locais
 .maestro/
 .qa-copilot-profile-*/
+merge_report.json
+/.chrome-qa/

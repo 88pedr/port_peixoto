@@ -1,0 +1,89 @@
+{
+  "github_real": {
+    "url_api": "http://127.0.0.1:8080/api/v1/catalogo",
+    "fonte": "GitHub",
+    "owner": "88pedr",
+    "contagem": 11,
+    "port_peixoto": {
+      "name": "port_peixoto",
+      "html_url": "https://github.com/88pedr/port_peixoto",
+      "description": "Construção de meu portfólio utilzando python, javascript e utilizando uma rede de agentes de IA como trabalhadores"
+    }
+  },
+  "simulador": {
+    "baseline": 10,
+    "fonte": "alternativa",
+    "owner": "88pedr",
+    "atualizacao_visivel": {
+      "antes": 10,
+      "depois": 11,
+      "chamadas_repos_por_pagina": [
+        "/users/88pedr/repos?type=owner&per_page=100",
+        "/users/88pedr/repos?type=owner&per_page=100&page=2"
+      ]
+    },
+    "aba_oculta": {
+      "depois_de_voltar": 11,
+      "chamadas_repos_por_pagina": [
+        "/users/88pedr/repos?type=owner&per_page=100",
+        "/users/88pedr/repos?type=owner&per_page=100&page=2"
+      ]
+    },
+    "console": "Nenhum ReferenceError ou outro erro registrado",
+    "cache_quente_limite": {
+      "http": 200,
+      "cache": "desatualizado",
+      "cartoes_preservados": 11,
+      "tentar_em": "2026-12-10T01:19:51Z"
+    },
+    "cache_frio_limite": {
+      "http": 429,
+      "retry_after_segundos": 4,
+      "tentar_em": "2026-12-10T01:20:14Z"
+    },
+    "cache_quente_indisponivel": {
+      "http": 200,
+      "cache": "desatualizado",
+      "cartoes_preservados": 10,
+      "tentar_em": "2026-12-10T01:21:08Z"
+    },
+    "leitura_concorrente": {
+      "leituras": 8,
+      "chamadas_repos_por_pagina": [
+        "/users/88pedr/repos?type=owner&per_page=100",
+        "/users/88pedr/repos?type=owner&per_page=100&page=2"
+      ],
+      "respostas_completas": true
+    },
+    "recuperacao": {
+      "http": 200,
+      "contagem": 10,
+      "cache": "atual",
+      "aviso": null
+    },
+    "interface": {
+      "setas": "Direita moveu o foco do primeiro para o segundo cartão; esquerda fechou detalhes e devolveu o foco",
+      "detalhes": "Foco iniciou no botão fechar detalhes",
+      "pular_entrada": "Presente",
+      "token_ficticio": "Não encontrado no HTML/JS/backend estático; usado apenas na configuração do processo QA"
+    },
+    "bloqueios": [
+      "Timeout específico não foi executado com uma origem atrasada até o limite: o stub fornecido não tem cenário de timeout.",
+      "A primeira checagem de indisponibilidade fria foi afetada por uma instância compartilhada já aquecida; a degradação fria foi confirmada isoladamente para 429 de cota."
+    ]
+  },
+  "evidencias": {
+    "network_console": "/tmp/browser-visible.out",
+    "stub_calls_hidden": "/tmp/calls-hidden-new.json",
+    "stub_calls_concurrent": "/tmp/calls-concurrent.json",
+    "quota_cold": "/tmp/limit-cold-first.json",
+    "quota_warm": "/tmp/limit-warm.txt",
+    "unavailable_warm": "/tmp/unavailable-warm.txt",
+    "recovery": "/tmp/recovered.json",
+    "browser_scripts": [
+      "qa/run_browser_evidence.py",
+      "qa/run_hidden_evidence.py",
+      "qa/run_ui_evidence.py"
+    ]
+  }
+}

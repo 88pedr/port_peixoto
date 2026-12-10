@@ -1,0 +1,86 @@
+{
+  "atraso_pagina_2_s": 2,
+  "timeout_por_chamada_s": 1.1,
+  "orcamento_coleta_s": 10,
+  "backoff_s": 4,
+  "ttl_s": 3,
+  "frio": {
+    "falha": {
+      "texto": "Não foi possível carregar os projetos agora.\n\nGitHub indisponível no momento. Próxima tentativa a partir de 22:30:01 (horário local).",
+      "classe": "status-box status-erro",
+      "cartoes": 0,
+      "marcador": false,
+      "http": 503
+    },
+    "segundos_ate_interface": 1.271,
+    "tentativa_na_origem": [
+      "/users/88pedr/repos?type=owner&per_page=100",
+      "/users/88pedr/repos?type=owner&per_page=100&page=2"
+    ],
+    "chamadas_adicionais_durante_espera": 0,
+    "tentar_em": "2026-12-10T01:30:01.383980+00:00",
+    "recuperacao": {
+      "texto": "Catálogo atualizado com sucesso.\n\nConsulta realizada em 09/12/2026, 22:30:01.",
+      "classe": "status-box status-ok",
+      "cartoes": 11,
+      "marcador": true,
+      "http": 200
+    },
+    "segundos_entre_falha_e_recuperacao": 4.095,
+    "chamadas_na_recuperacao": 14,
+    "logs": [
+      "INFO:     catalogo pagina=1 duracao_ms=2.1",
+      "INFO:     catalogo pagina=2 duracao_ms=1100.9",
+      "WARNING:  catalogo falha=timeout duracao_ms=1103.4 cache=vazio tentar_em=2026-12-10T01:30:01.383980+00:00",
+      "INFO:     catalogo espera cache=vazio origem_consultada=false tentar_em=2026-12-10T01:30:01.383980+00:00",
+      "INFO:     catalogo espera cache=vazio origem_consultada=false tentar_em=2026-12-10T01:30:01.383980+00:00",
+      "INFO:     catalogo espera cache=vazio origem_consultada=false tentar_em=2026-12-10T01:30:01.383980+00:00",
+      "INFO:     catalogo espera cache=vazio origem_consultada=false tentar_em=2026-12-10T01:30:01.383980+00:00",
+      "INFO:     catalogo pagina=1 duracao_ms=0.7",
+      "INFO:     catalogo pagina=2 duracao_ms=0.5",
+      "INFO:     catalogo coleta=sucesso cache=atual projetos=11 duracao_ms=7.2",
+      "INFO:     catalogo cache=atual origem_consultada=false"
+    ]
+  },
+  "vencido": {
+    "falha": {
+      "texto": "Catálogo desatualizado. Os dados exibidos podem não refletir a consulta mais recente.\n\nMostrando o último catálogo completo. Última atualização bem-sucedida: 09/12/2026, 22:30:02. GitHub indisponível no momento. Próxima tentativa a partir de 22:30:10 (horário local).",
+      "classe": "status-box status-aviso",
+      "cartoes": 10,
+      "marcador": false,
+      "http": 200
+    },
+    "segundos_ate_interface": 1.209,
+    "tentativa_na_origem": [
+      "/users/88pedr/repos?type=owner&per_page=100",
+      "/users/88pedr/repos?type=owner&per_page=100&page=2"
+    ],
+    "chamadas_adicionais_durante_espera": 0,
+    "tentar_em": "2026-12-10T01:30:10.581891+00:00",
+    "recuperacao": {
+      "texto": "Catálogo atualizado com sucesso.\n\nConsulta realizada em 09/12/2026, 22:30:10.",
+      "classe": "status-box status-ok",
+      "cartoes": 11,
+      "marcador": true,
+      "http": 200
+    },
+    "segundos_entre_falha_e_recuperacao": 4.145,
+    "chamadas_na_recuperacao": 14,
+    "logs": [
+      "INFO:     catalogo pagina=1 duracao_ms=1.8",
+      "INFO:     catalogo pagina=2 duracao_ms=0.6",
+      "INFO:     catalogo coleta=sucesso cache=atual projetos=10 duracao_ms=8.1",
+      "INFO:     catalogo pagina=1 duracao_ms=1.1",
+      "INFO:     catalogo pagina=2 duracao_ms=1101.7",
+      "WARNING:  catalogo falha=timeout duracao_ms=1103.2 cache=desatualizado tentar_em=2026-12-10T01:30:10.581891+00:00",
+      "INFO:     catalogo espera cache=desatualizado origem_consultada=false tentar_em=2026-12-10T01:30:10.581891+00:00",
+      "INFO:     catalogo espera cache=desatualizado origem_consultada=false tentar_em=2026-12-10T01:30:10.581891+00:00",
+      "INFO:     catalogo espera cache=desatualizado origem_consultada=false tentar_em=2026-12-10T01:30:10.581891+00:00",
+      "INFO:     catalogo espera cache=desatualizado origem_consultada=false tentar_em=2026-12-10T01:30:10.581891+00:00",
+      "INFO:     catalogo pagina=1 duracao_ms=0.6",
+      "INFO:     catalogo pagina=2 duracao_ms=0.5",
+      "INFO:     catalogo coleta=sucesso cache=atual projetos=11 duracao_ms=10.7",
+      "INFO:     catalogo cache=atual origem_consultada=false"
+    ]
+  }
+}

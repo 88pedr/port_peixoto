@@ -32,6 +32,16 @@ Abra: **http://localhost:8000**
 
 > Observação: a aplicação também carrega `.env` da raiz automaticamente no startup (sem sobrescrever variáveis já definidas no ambiente). Em hospedagem, prefira injetar as variáveis pela plataforma; não inclua `.env` na imagem nem no repositório.
 
+### Conferir um repositório recém-publicado
+
+Na seção **Projetos**, confira o proprietário, a origem **GitHub** e o nome do cartão. **Fonte alternativa** indica que o backend usa outro provedor, como o simulador de QA. O simulador lê a amostra histórica de `pesquisa/inventario.json` apenas em QA. A execução normal monta o JSON da rota com a API pública do GitHub. `qa/dados_referencia.json` registra os resultados esperados dos testes. Para usar o GitHub enquanto o QA ocupa a porta 8000, execute a partir da raiz, no ambiente Python do projeto:
+
+```bash
+GITHUB_API_BASE=https://api.github.com python3 -m uvicorn backend.main:app --host 127.0.0.1 --port 8080
+```
+
+Abra http://localhost:8080/#projetos. A aba visível reconsulta ao vencer o cache do servidor (15 minutos por padrão). Ao voltar de outra aba, consulta se o prazo venceu ou aguarda o restante. Uma falha mantém o aviso e permite nova tentativa. TTL zero deixa a atualização sob demanda. Nenhum clique força a invalidação do cache no servidor.
+
 ### Variáveis de ambiente (backend)
 
 O `.env.example` lista as variáveis lidas pelo backend (todas têm padrão seguro; o token é opcional):
