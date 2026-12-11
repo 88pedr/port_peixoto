@@ -14,8 +14,8 @@ RUN python -m pip install --upgrade pip && \
     python -m pip install --no-cache-dir -r requirements.txt
 
 # Apenas os arquivos necessários para servir frontend + API
-COPY backend ./backend
-COPY static ./static
+COPY CORE ./CORE
+COPY APP ./APP
 
 # Garante que o usuário de execução possa ler os arquivos
 RUN chown -R appuser:appuser /app
@@ -26,4 +26,4 @@ USER appuser
 EXPOSE 8000
 
 # Aceita a porta fornecida pela hospedagem (PORT) e escuta em 0.0.0.0
-CMD ["sh", "-c", "python -m uvicorn backend.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
+CMD ["sh", "-c", "python -m uvicorn CORE.main:app --host 0.0.0.0 --port ${PORT:-8000}"]

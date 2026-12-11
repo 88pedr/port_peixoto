@@ -245,26 +245,33 @@ button:focus-visible {
 /* ==========================================
    Tela de entrada
    ========================================== */
+html:has(.entrada:not(.oculta)) {
+  overflow: hidden;
+}
+
 .entrada {
+  position: fixed;
+  inset: 0;
+  z-index: 8000;
   min-height: 100vh;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 24px 16px 60px;
+  padding: 16px;
   background:
     radial-gradient(ellipse at 50% 20%, #2a2355 0%, #0f0e17 60%),
     var(--bg-deep);
-  position: relative;
   overflow: hidden;
 }
 
 .entrada-cena {
   position: relative;
   width: min(860px, 100%);
-  min-height: 420px;
+  min-height: min(420px, 100%);
   display: flex;
   align-items: center;
   justify-content: center;
+  z-index: 2;
 }
 
 .fx-canvas {
@@ -281,48 +288,26 @@ button:focus-visible {
 .entrada-moldura {
   position: relative;
   z-index: 5;
-  background: rgba(26, 24, 48, 0.92);
+  background: rgba(26, 24, 48, 0.94);
   border: 6px solid var(--border);
   box-shadow:
     0 0 0 4px #5b5680,
     0 0 0 8px #1a1830,
     8px 8px 0 #000;
-  padding: 36px 28px 32px;
+  padding: 34px 28px;
   max-width: 720px;
   width: 100%;
   text-align: center;
 }
 
-.entrada-kicker {
+.entrada-mensagem {
   font-family: var(--font-pixel);
-  font-size: 10px;
-  color: var(--accent);
-  letter-spacing: 2px;
-  margin-bottom: 20px;
-  text-transform: uppercase;
-}
-
-.entrada-nome {
-  font-family: var(--font-pixel);
-  font-size: clamp(18px, 4.8vw, 38px);
+  font-size: clamp(15px, 4.5vw, 27px);
   line-height: 1.45;
   color: var(--ink);
   text-shadow: 4px 4px 0 #000, 0 0 18px rgba(125, 249, 166, 0.2);
-  margin-bottom: 18px;
-  word-break: break-word;
   overflow-wrap: anywhere;
-}
-
-.nome-linha {
-  display: block;
-}
-
-.entrada-sub {
-  font-family: var(--font-body);
-  font-size: 15px;
-  color: var(--ink-muted);
-  margin-bottom: 28px;
-  line-height: 1.7;
+  text-wrap: balance;
 }
 
 .entrada-acoes {
@@ -1221,14 +1206,14 @@ button:focus-visible {
   display: none;
 }
 
-/* Status da entrada */
+/* Mantém o aviso de carregamento disponível para leitores de tela. */
 .entrada-status {
-  margin-top: 10px;
-  font-family: var(--font-pixel);
-  font-size: 9px;
-  color: #b8d4ff;
-  line-height: 1.8;
-  min-height: 1.2em;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* Acessibilidade áudio */
@@ -1385,7 +1370,7 @@ button:focus-visible {
 
 @media (max-width: 520px) {
   .entrada-moldura {
-    padding: 28px 16px 24px;
+    padding: 26px 16px;
   }
   .secao-moldura {
     padding: 20px 14px;
@@ -1428,9 +1413,6 @@ button:focus-visible {
     font-size: 8px;
     padding: 9px 8px;
   }
-  .entrada-nome {
-    font-size: 17px;
-  }
   .secao-titulo {
     font-size: 14px;
   }
@@ -1464,73 +1446,6 @@ button:focus-visible {
 
 .nav-lista li {
   min-width: 0;
-}
-
-/* ==========================================
-   Ajustes da entrada automática (revisão)
-   ========================================== */
-.entrada {
-  position: fixed;
-  inset: 0;
-  z-index: 8000;
-  min-height: 100vh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 24px 16px 60px;
-  background:
-    radial-gradient(ellipse at 50% 20%, #2a2355 0%, #0f0e17 60%),
-    var(--bg-deep);
-  overflow: hidden;
-}
-
-.entrada.oculta {
-  display: none !important;
-}
-
-.entrada-cena {
-  position: relative;
-  width: min(860px, 100%);
-  min-height: 420px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 2;
-}
-
-.entrada-moldura {
-  position: relative;
-  z-index: 5;
-  background: rgba(26, 24, 48, 0.94);
-  border: 6px solid var(--border);
-  box-shadow:
-    0 0 0 4px #5b5680,
-    0 0 0 8px #1a1830,
-    8px 8px 0 #000;
-  padding: 36px 28px 32px;
-  max-width: 720px;
-  width: 100%;
-  text-align: center;
-}
-
-.entrada-nome {
-  font-family: var(--font-pixel);
-  font-size: clamp(18px, 4.8vw, 38px);
-  line-height: 1.45;
-  color: var(--ink);
-  text-shadow: 4px 4px 0 #000, 0 0 18px rgba(125, 249, 166, 0.2);
-  margin-bottom: 18px;
-  word-break: break-word;
-  overflow-wrap: anywhere;
-}
-
-.entrada-status {
-  font-family: var(--font-pixel);
-  font-size: 10px;
-  line-height: 1.9;
-  color: var(--accent);
-  margin-top: 10px;
-  min-height: 1.9em;
 }
 
 .audio-status {
@@ -1587,3 +1502,36 @@ button:focus-visible {
 .portfolio[inert] {
   visibility: hidden;
 }
+
+
+/* === 404 === */
+.pagina-404 {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+.erro404 {
+  width: min(860px, 100%);
+}
+.erro404-moldura {
+  border: 4px solid #5a4331;
+  background: #2b211a;
+  box-shadow: 0 0 0 4px #1a130f, 8px 8px 0 #000;
+  padding: 32px 24px;
+  text-align: center;
+}
+.erro404-acoes {
+  margin-top: 20px;
+}
+.erro404-acoes .btn-pixel {
+  display: inline-block;
+  text-decoration: none;
+}
+
+
+/* === Privacidade === */
+.privacidade-bloco p { margin: 0 0 12px; line-height: 1.7; }
+.privacidade-bloco p:last-child { margin-bottom: 0; }
+.privacidade-bloco code { font-size: 0.95em; }

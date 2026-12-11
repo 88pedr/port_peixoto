@@ -93,7 +93,6 @@
   const elEntrada = document.getElementById('entrada');
   const elEntradaCena = document.getElementById('entrada-cena');
   const elMoldura = document.getElementById('entrada-moldura');
-  const elEntradaStatus = document.getElementById('entrada-status');
   const btnPularEntrada = document.getElementById('btn-pular-entrada');
   const elAudioStatus = document.getElementById('audio-status');
   const elCanvas = document.getElementById('fx-canvas');
@@ -1533,7 +1532,6 @@
 
   function markCatalogReady() {
     state.catalogReady = true;
-    if (elEntradaStatus) elEntradaStatus.textContent = 'Carregando portfólio...';
     recordLife('catalogo-pronto');
     maybeStartEntry();
   }
@@ -1930,8 +1928,69 @@
     // Do not refocus title or replay music automatically.
   }
 
+  async function carregarLinksContato() {
+    const contatos = document.querySelectorAll('[data-link-contato]');
+    const status = document.getElementById('contatos-status');
+
+    try {
+      const resposta = await fetch('/links.json', { cache: 'no-cache' });
+      if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
+      const destinos = await resposta.json();
+
+      let indisponiveis = 0;
+      for (const link of contatos) {
+        const destino = destinos?.[link.dataset.linkContato];
+        try {
+          const url = new URL(typeof destino === 'string' ? destino : '');
+          if (!['https:', 'http:', 'mailto:', 'tel:'].includes(url.protocol)) {
+            throw new Error('Protocolo de contato inválido');
+          }
+
+          link.href = url.href;
+          if (url.protocol === 'mailto:' || url.protocol === 'tel:') {
+            link.textContent = url.pathname;
+          }
+        } catch (_) {
+          indisponiveis += 1;
+        }
+      }
+
+      if (indisponiveis) status.textContent = 'Alguns links de contato estão indisponíveis.';
+    } catch (_) {
+      status.textContent = 'Não foi possível carregar os links de contato.';
+    }
+  }
+
+  function setupDevtoolsGuard() {
+    // Proteção por "boa-fé": intercepta apenas atalhos comuns de DevTools que o
+    // navegador entrega à página. Não bloqueia menu do navegador, não detecta
+    // tamanho de janela e não cria loop de recarga (navega uma vez para /404).
+    if (window.__portfolioDevtoolsGuardInstalled) return;
+    window.__portfolioDevtoolsGuardInstalled = true;
+    window.addEventListener('keydown', (e) => {
+      const key = String(e.key || '').toLowerCase();
+      const code = e.keyCode || e.which || 0;
+      const isF12 = key === 'f12' || code === 123;
+      const ctrlOrMeta = !!(e.ctrlKey || e.metaKey);
+      const shift = !!e.shiftKey;
+      const isDevtoolsCombo = ctrlOrMeta && shift && ['i', 'j', 'c', 'k'].includes(key);
+      const isMacCombo = !!(e.metaKey && e.altKey) && ['i', 'j', 'c', 'u'].includes(key);
+      if (isF12 || isDevtoolsCombo || isMacCombo) {
+        e.preventDefault();
+        e.stopPropagation();
+        try {
+          window.location.assign('/404?src=devtools');
+        } catch (_) {
+          window.location.href = '/404?src=devtools';
+        }
+      }
+    }, { capture: true });
+  }
+
   function init() {
+    setupDevtoolsGuard();
     syncAudioButton();
+    carregarLinksContato();
 
     // Se API de áudio ausente, indicar desde já (não bloqueia entrada)
     if (!audioSupported()) {
@@ -2030,7 +2089,6 @@
     }
 
     // Normal first entry flow
-    elEntradaStatus.textContent = 'Carregando portfólio...';
     // Start catalog immediately
     carregarCatalogo();
     // Prepare visuals

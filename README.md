@@ -2,8 +2,8 @@
 
 Aplicação web local (FastAPI + HTML/CSS/JS) que apresenta o portfólio de Pedro Henrique Peixoto Cardoso com estética retrô 8-bit/RPG, entrada automática com corte pixelado (Canvas + Web Audio) e catálogo dinâmico de repositórios públicos do GitHub.
 
-- **Aplicação (backend):** `backend/main.py`
-- **Interface (frontend):** `static/index.html`, `static/styles.css`, `static/app.js`
+- **Aplicação (backend/lógica):** `CORE/main.py` (FastAPI, GitHub, tratamento de dados)
+- **Interface (frontend):** `APP/index.html`, `APP/styles.css`, `APP/app.js`, `APP/links.json`
 - **Simulador local do GitHub (para QA):** `tests/github_stub.py`
 - **Especificação:** `arquitetura/especificacao.md`
 - **Inventário de referência:** `pesquisa/inventario.json`
@@ -25,19 +25,23 @@ pip install -r requirements.txt
 # edite .env se quiser usar token do GitHub ou ajustar TTL/cache/timeout
 
 # 4) Iniciar a aplicação (carrega .env da raiz via --env-file)
-python3 -m uvicorn backend.main:app --env-file .env --host 127.0.0.1 --port 8000
+.venv/bin/python -m uvicorn CORE.main:app --env-file .env --host 127.0.0.1 --port 8000
 ```
 
 Abra: **http://localhost:8000**
 
 > Observação: a aplicação também carrega `.env` da raiz automaticamente no startup (sem sobrescrever variáveis já definidas no ambiente). Em hospedagem, prefira injetar as variáveis pela plataforma; não inclua `.env` na imagem nem no repositório.
 
+### Editar os links de contato
+
+Edite [`APP/links.json`](APP/links.json) e substitua o endereço entre aspas na entrada desejada. Para mudar o perfil do LinkedIn, altere somente o valor de `"linkedin"`. Mantenha o prefixo `mailto:` no e-mail e `tel:` no telefone. Salve e recarregue a página para ver a alteração.
+
 ### Conferir um repositório recém-publicado
 
 Na seção **Projetos**, confira o proprietário, a origem **GitHub** e o nome do cartão. **Fonte alternativa** indica que o backend usa outro provedor, como o simulador de QA. O simulador lê a amostra histórica de `pesquisa/inventario.json` apenas em QA. A execução normal monta o JSON da rota com a API pública do GitHub. `qa/dados_referencia.json` registra os resultados esperados dos testes. Para usar o GitHub enquanto o QA ocupa a porta 8000, execute a partir da raiz, no ambiente Python do projeto:
 
 ```bash
-GITHUB_API_BASE=https://api.github.com python3 -m uvicorn backend.main:app --host 127.0.0.1 --port 8080
+GITHUB_API_BASE=https://api.github.com .venv/bin/python -m uvicorn CORE.main:app --host 127.0.0.1 --port 8080
 ```
 
 Abra http://localhost:8080/#projetos. A aba visível reconsulta ao vencer o cache do servidor (15 minutos por padrão). Ao voltar de outra aba, consulta se o prazo venceu ou aguarda o restante. Uma falha mantém o aviso e permite nova tentativa. TTL zero deixa a atualização sob demanda. Nenhum clique força a invalidação do cache no servidor.
@@ -56,14 +60,14 @@ O `.env.example` lista as variáveis lidas pelo backend (todas têm padrão segu
 | `GITHUB_MAX_RESPONSE_BYTES` | `2000000` | Limite máximo de bytes lidos por resposta HTTP do GitHub. |
 | `GITHUB_COLLECT_TIMEOUT_SECONDS` | `20` | Orçamento total de tempo de uma coleta completa (lista + detalhes + READMEs). |
 | `FAILURE_RETRY_SECONDS` | `30` | Espera curta após falha transitória antes de consultar a origem novamente. |
-| `EXPOSE_DOCS` | `true` | Expõe `/docs`, `/redoc` e `/openapi.json`. Em produção pública, use `false`. |
+| `EXPOSE_DOCS` | `false` | Expõe `/docs`, `/redoc` e `/openapi.json`. Padrão seguro: desativado. Em desenvolvimento local, use `true`. |
 | `GITHUB_TOKEN` | *(vazio)* | Token opcional do GitHub; usado **só pelo backend** e enviado **exclusivamente** para `https://api.github.com` (HTTPS, porta 443). Nunca é enviado ao simulador/local nem ao navegador. |
 
 Em produção/hospedagem, defina essas variáveis no painel/segredos da plataforma (não no código). `PORT` é a porta HTTP fornecida pela hospedagem (o contêiner a respeita); host/porta do Uvicorn não fazem parte dessas variáveis.
 
 ## Execução em contêiner (Docker)
 
-O Dockerfile empacota apenas `backend/`, `static/` e `requirements.txt`, executa como usuário sem privilégios e aceita a porta da hospedagem via `PORT` (padrão 8000).
+O Dockerfile empacota apenas `CORE/`, `APP/` e `requirements.txt`, executa como usuário sem privilégios e aceita a porta da hospedagem via `PORT` (padrão 8000).
 
 ```bash
 # Construir a imagem
@@ -84,6 +88,27 @@ docker run --rm -p 127.0.0.1:10000:10000 -e PORT=10000 --env-file .env portfolio
 
 > Segurança/portabilidade: não copie `.env` para dentro da imagem (o `.dockerignore` já o exclui). Passe configurações com `--env-file .env` (local) ou variáveis/segredos da plataforma (hospedagem). O token do GitHub, quando usado, fica só no ambiente do backend e só é enviado à API oficial (`https://api.github.com`, HTTPS, porta 443); nunca ao simulador/local nem ao navegador. O simulador (`tests/`) e os dados de QA não entram na imagem.
 
+
+## Estrutura (CORE / APP)
+
+- `CORE/` — backend FastAPI, integração com GitHub e tratamento de dados (lógica/serviço).
+- `APP/` — frontend estático (HTML, CSS, JS, fontes e `links.json` público).
+- `backend/` — shim de compatibilidade que importa de `CORE/` (para comandos/testes antigos).
+- `.env` fica na raiz do projeto (não é servido pelo frontend e é ignorado pelo Docker).
+
+## Página 404 e atalho de DevTools
+
+- A rota `/404` (e qualquer rota desconhecida) retorna a página `APP/404.html` com **status HTTP 404**.
+- Na página principal, atalhos comuns de DevTools (F12, Ctrl+Shift+I/J/C/K, Cmd+Opt+I/J/C/U) são interceptados quando o evento chega à página e a navegação é redirecionada para `/404?src=devtools` (navegação nova, sem recarregar em loop).
+- **Limites (boa-fé):** não bloqueia abertura pelo menu do navegador, não detecta tamanho da janela e não impede inspeção por quem usar outros meios. É uma barreira superficial, não controle de segurança.
+
+## Privacidade (resumo operacional)
+
+- A página usa `sessionStorage` para estado de navegação/introdução na aba (sem envio ao backend pelo código do frontend).
+- O backend consulta a API pública do GitHub para montar o catálogo; token opcional fica só no servidor.
+- Contatos/links externos abrem serviços de terceiros sob políticas deles.
+- Logs de acesso (IP/rota/horário) dependem do servidor/proxy/hospedagem: defina retenção e acesso antes da publicação pública.
+- Pendências que dependem do proprietário/hospedagem: identidade do controlador, canal formal para titulares, base jurídica por finalidade, prazo de retenção, revisão dos contatos/conteúdo republicado e configuração real de logs/HTTPS/proxy.
 ## Comportamento da entrada (revisão)
 
 - **Sem botão Start.** A entrada é automática e dispara uma única vez quando os **recursos visuais estão prontos** e o **catálogo já mostra projetos, lista vazia ou mensagem de erro**.
@@ -111,7 +136,7 @@ python3 -m tests.github_stub --host 127.0.0.1 --port 8011
 
 ```bash
 # Terminal 2: backend apontando para o simulador (TTL curto para testes)
-GITHUB_API_BASE=http://127.0.0.1:8011 CACHE_TTL_SECONDS=2 python3 -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
+GITHUB_API_BASE=http://127.0.0.1:8011 CACHE_TTL_SECONDS=2 python3 -m uvicorn CORE.main:app --host 127.0.0.1 --port 8000
 ```
 
 ```bash
@@ -131,7 +156,7 @@ O simulador também expõe `GET /__calls__` para inspecionar as chamadas recebid
 
 **Primeira abertura (entrada automática):**
 1. Inicie stub + backend (acima) e abra `http://localhost:8000/` em uma sessão nova.
-2. Não clique/tecle: a tela mostra “Carregando portfólio...” e a entrada dispara sozinha após o catálogo renderizar.
+2. Sem clicar ou teclar, confira que a tela mostra “BEM VINDO AO MEU DOMINIO” e que a entrada dispara sozinha após o catálogo renderizar.
 3. (Debug/QA) `window.__portfolio.visualEvents` e `window.__portfolio.audioEvents` registram `impacto-corte` e o agendamento do impacto.
 
 **Catálogo lento / com falha (para validar “só abre quando pronto”):**
@@ -146,7 +171,7 @@ O simulador também expõe `GET /__calls__` para inspecionar as chamadas recebid
    curl -sS -X PUT --data 'amostra' http://localhost:8011/cenario
 
    GITHUB_API_BASE=http://127.0.0.1:8011 CACHE_TTL_SECONDS=2 \
-     python3 -m uvicorn backend.main:app --host 127.0.0.1 --port 8001
+     python3 -m uvicorn CORE.main:app --host 127.0.0.1 --port 8001
    ```
 2. Em outro terminal, **aplique o atraso (uma vez)** com um proxy local em `8000` que atrasa apenas o primeiro `GET /api/v1/catalogo` por 5 segundos e encaminha o restante para `8001`:
    ```bash
@@ -192,7 +217,7 @@ O simulador também expõe `GET /__calls__` para inspecionar as chamadas recebid
    python3 /tmp/delay_catalogo_once.py 8000 http://127.0.0.1:8001 5.0 /api/v1/catalogo
    ```
 3. Abra `http://localhost:8000/` em uma **sessão nova** (janela privada/novo contexto), com movimento padrão (sem `prefers-reduced-motion`). **Não clique nem pressione teclas.**
-   - Enquanto a resposta do catálogo está pendente (~5s), a tela permanece em **“Carregando portfólio...”** (overlay visível, nenhum cartão renderizado, entrada não iniciada).
+   - Enquanto a resposta do catálogo está pendente (~5s), a tela mostra **“BEM VINDO AO MEU DOMINIO”** (overlay visível, nenhum cartão renderizado, entrada não iniciada).
    - Quando o `GET /api/v1/catalogo` retorna `200`, os **10 cartões** já estão no DOM e só então o personagem executa **um único corte** (a entrada dispara uma vez).
 4. Confirmação (DevTools Console, nomes atuais do código):
    ```js
@@ -238,7 +263,7 @@ python3 -m tests.github_stub --host 127.0.0.1 --port 8011
 # Terminal 2 (recuperação/falha): backend com paginação normal e token FICTÍCIO
 GITHUB_API_BASE=http://127.0.0.1:8011 CACHE_TTL_SECONDS=2 FAILURE_RETRY_SECONDS=5 \
 GITHUB_MAX_PAGES=50 GITHUB_COLLECT_TIMEOUT_SECONDS=20 GITHUB_MAX_RESPONSE_BYTES=2000000 \
-GITHUB_TOKEN=ghp_TESTE_FALSO_123 python3 -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
+GITHUB_TOKEN=ghp_TESTE_FALSO_123 python3 -m uvicorn CORE.main:app --host 127.0.0.1 --port 8000
 ```
 
 1. **Token nunca vai ao simulador (nem ao front):** com o cenário `amostra`, carregue `http://127.0.0.1:8000/` e confirme no DevTools/Network que o navegador chama só `/api/v1/catalogo` (sem `Authorization`). No stub, `GET /__calls__` mostra apenas caminhos/métodos; o token fictício não aparece no HTML/JS/JSON servidos.
@@ -251,9 +276,10 @@ GITHUB_TOKEN=ghp_TESTE_FALSO_123 python3 -m uvicorn backend.main:app --host 127.
 ## API (v1)
 
 - `GET /` — entrega a página HTML (200).
+- `GET /404` — entrega a página de erro 404 (status 404).
 - `GET /api/v1/catalogo` — retorna JSON com `projetos` e `linguagens` na mesma resposta (mesma versão dos dados).
 - `POST /api/v1/catalogo` — 405.
-- Rotas desconhecidas — 404.
+- Rotas desconhecidas — 404 (página HTML para rotas de página; JSON para rotas `/api/*`).
 - Respostas da API com `Cache-Control: no-store`.
 
 Em falha sem cache anterior: `503` (GitHub indisponível) ou `429` (limite), com corpo `{"erro": {...}}`.

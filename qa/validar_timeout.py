@@ -66,7 +66,7 @@ async def verificar(tipo, pasta):
         arquivo = pasta / f"{tipo}.log"
         log = stack.enter_context(arquivo.open("w"))
         processo = iniciar(stack, [os.getenv("BACKEND_PYTHON", sys.executable), "-m", "uvicorn",
-                                  "backend.main:app", "--host", "127.0.0.1", "--port", str(porta),
+                                  "CORE.main:app", "--host", "127.0.0.1", "--port", str(porta),
                                   "--no-access-log"],
                            os.environ | dict(GITHUB_API_BASE=STUB, GITHUB_USERNAME="88pedr",
                                              GITHUB_TOKEN="", CACHE_TTL_SECONDS="3", EXPOSE_DOCS="true",

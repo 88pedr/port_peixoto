@@ -21,12 +21,7 @@
   <div id="entrada" class="entrada" aria-label="Entrada do portfólio">
     <div class="entrada-cena" id="entrada-cena">
       <div class="entrada-moldura" id="entrada-moldura">
-        <p class="entrada-kicker">PORTFÓLIO • MODO RPG</p>
-        <p class="entrada-nome" id="entrada-nome">
-          <span class="nome-linha">Pedro Henrique</span>
-          <span class="nome-linha">Peixoto Cardoso</span>
-        </p>
-        <p class="entrada-sub">Estudante de Sistemas de Informação • TI • AWS</p>
+        <p class="entrada-mensagem">BEM VINDO AO MEU DOMINIO</p>
         <p id="entrada-status" class="entrada-status" role="status" aria-live="polite">Carregando portfólio...</p>
       </div>
       <div class="entrada-chao" aria-hidden="true"></div>
@@ -60,6 +55,7 @@
           <li><a class="nav-link" href="#lideranca">Liderança</a></li>
           <li><a class="nav-link" href="#competencias">Competências</a></li>
           <li><a class="nav-link" href="#contatos">Contatos</a></li>
+          <li><a class="nav-link" href="#privacidade">Privacidade</a></li>
         </ul>
       </nav>
     </header>
@@ -289,28 +285,45 @@
           <p class="secao-numero" aria-hidden="true">09</p>
           <h2 id="titulo-contatos" class="secao-titulo" tabindex="-1">Contatos</h2>
           <p class="secao-descricao">Canais para falar com Pedro.</p>
+          <p id="contatos-status" role="status"></p>
           <ul class="contatos-lista">
             <li class="contato-item">
               <span class="contato-rotulo">E-mail</span>
-              <a class="contato-link" href="mailto:credvale3@gmail.com">credvale3@gmail.com</a>
+              <a class="contato-link" data-link-contato="email">Enviar e-mail</a>
             </li>
             <li class="contato-item">
               <span class="contato-rotulo">WhatsApp</span>
-              <a class="contato-link" href="https://wa.me/5575987025759" target="_blank" rel="noopener noreferrer">WhatsApp: (75) 98702-5759 <span class="externo-indicador" aria-label="(abre em nova aba)">(externo)</span></a>
+              <a class="contato-link" data-link-contato="whatsapp" target="_blank" rel="noopener noreferrer">Abrir conversa <span class="externo-indicador" aria-label="(abre em nova aba)">(externo)</span></a>
             </li>
             <li class="contato-item">
               <span class="contato-rotulo">Telefone</span>
-              <a class="contato-link" href="tel:+5575987025759">(75) 98702-5759</a>
+              <a class="contato-link" data-link-contato="telefone">Ligar</a>
             </li>
             <li class="contato-item">
               <span class="contato-rotulo">LinkedIn</span>
-              <a class="contato-link" href="https://www.linkedin.com/in/pedrohenrique-peixoto88" target="_blank" rel="noopener noreferrer">www.linkedin.com/in/pedrohenrique-peixoto88 <span class="externo-indicador" aria-label="(abre em nova aba)">(externo)</span></a>
+              <a class="contato-link" data-link-contato="linkedin" target="_blank" rel="noopener noreferrer">Abrir perfil no LinkedIn <span class="externo-indicador" aria-label="(abre em nova aba)">(externo)</span></a>
             </li>
             <li class="contato-item">
               <span class="contato-rotulo">GitHub</span>
-              <a class="contato-link" href="https://github.com/88pedr" target="_blank" rel="noopener noreferrer">github.com/88pedr <span class="externo-indicador" aria-label="(abre em nova aba)">(externo)</span></a>
+              <a class="contato-link" data-link-contato="github" target="_blank" rel="noopener noreferrer">Abrir perfil no GitHub <span class="externo-indicador" aria-label="(abre em nova aba)">(externo)</span></a>
             </li>
           </ul>
+        </div>
+      </section>
+
+      <!-- Privacidade -->
+      <section id="privacidade" class="secao" aria-labelledby="titulo-privacidade">
+        <div class="secao-moldura">
+          <p class="secao-numero" aria-hidden="true">10</p>
+          <h2 id="titulo-privacidade" class="secao-titulo" tabindex="-1">Privacidade</h2>
+          <p class="secao-descricao">Informações objetivas sobre o funcionamento desta página.</p>
+          <div class="privacidade-bloco">
+            <p><strong>Dados neste navegador:</strong> o portfólio usa <code>sessionStorage</code> para lembrar, durante a sessão da aba, se a introdução já foi exibida e para restaurar a navegação (seção/rolagem/projeto focado). Esses dados ficam no seu navegador e não são enviados ao backend deste site pelo código da página.</p>
+            <p><strong>Catálogo GitHub:</strong> ao carregar a seção de projetos, o navegador consulta a API própria deste site (<code>/api/v1/catalogo</code>). O backend consulta a API pública do GitHub para montar o catálogo. O token do GitHub, quando configurado, fica apenas no servidor e não é exposto ao navegador.</p>
+            <p><strong>Links externos:</strong> ao clicar em e-mail, WhatsApp, telefone, LinkedIn, GitHub ou projeto, você sai para um serviço de terceiros, que pode tratar dados conforme suas próprias políticas.</p>
+            <p><strong>Registros do servidor:</strong> a hospedagem/servidor pode registrar dados técnicos de acesso (como IP, data/hora, rota e status) para operação e segurança. A configuração, retenção e acesso a esses registros dependem do ambiente de publicação.</p>
+            <p><strong>Solicitações sobre dados pessoais:</strong> use os canais de contato publicados nesta página. Antes da publicação pública, o responsável deve confirmar o controlador, o canal formal para titulares, a base jurídica, os prazos de retenção e os fornecedores envolvidos.</p>
+          </div>
         </div>
       </section>
     </main>
@@ -319,13 +332,14 @@
       <div class="rodape-inner">
         <p class="rodape-texto">© 2026 Pedro Henrique Peixoto Cardoso — Portfólio RPG 8-bit</p>
         <p class="rodape-texto rodape-menor">Feito com HTML, CSS, JavaScript e Python. Som e efeitos gerados localmente no navegador.</p>
+        <p class="rodape-texto rodape-menor"><a class="rodape-voltar" href="#privacidade">Aviso de privacidade</a></p>
         <a class="rodape-voltar" href="#topo">Voltar ao topo</a>
       </div>
     </footer>
   </div>
 
   <noscript>
-    <style>#entrada{display:none!important}#portfolio{display:block!important}.audio-controle{display:none!important}</style>
+    <style>html{overflow:visible!important}#entrada{display:none!important}#portfolio{display:block!important}.audio-controle{display:none!important}</style>
     <div class="noscript-aviso" role="alert">Este portfólio precisa de JavaScript para carregar os projetos e a experiência interativa.</div>
   </noscript>
 
