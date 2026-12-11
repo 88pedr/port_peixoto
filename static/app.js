@@ -671,7 +671,7 @@
       ctx.font = '10px "Press Start 2P", monospace';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'bottom';
-      ctx.fillText('PEDRO HENRIQUE PEIXOTO CARDOSO', w / 2, h - 28);
+      ctx.fillText('BEM VINDO AO MEU DOMINIO', w / 2, h - 28);
       ctx.restore();
       return;
     }
