@@ -1,0 +1,338 @@
+#!/bin/bash
+set -Eeuo pipefail
+
+# =============================================================================
+# User Data para AWS EC2 - Ubuntu Server 24.04 LTS (NOVO)
+# Portfólio Pedro Henrique Peixoto Cardoso
+# =============================================================================
+# Autônomo, idempotente e não interativo.
+# Colar no campo "User data" no console AWS antes de iniciar a instância,
+# ou injetar via cloud-init após o bootstrap.
+#
+# Limite: 16.384 bytes (observado: verificar com wc -c)
+# Não requer repositório público, credenciais incorporadas ou arquivos prévios.
+# A porta 8081 NÃO é liberada pelo script — controle pelo Security Group AWS.
+# =============================================================================
+
+# --- Trap para capturar falhas com número da linha ---
+set -Eeuo pipefail
+trap 'rc=$?; log "ERRO na linha ${LINENO}, código ${rc}" >&2; exit "$rc"' ERR
+
+# --- Variáveis definitivas (readonly para evitar expansão não intencional) ---
+readonly APP_DIR="/opt/portifolio"
+readonly PORT_HTTP=80
+readonly PORT_APP=8000
+# A porta 8081 é preservada para serviço local, NÃO configurada aqui.
+# Controle de entrada deve ser feito pelo Security Group da EC2.
+readonly DOMAIN=""
+readonly EMAIL=""
+
+# --- Função de log estruturado ---
+log() {
+    logger -t user-data "[$(date --rfc-3339=seconds)] $*"
+    echo "[$(date --rfc-3339=seconds)] $*" >> /var/log/user-data.log
+}
+
+# --- Função: instalação de pacotes (idempotente, sem ) ---
+ensure_pkg() {
+    if ! dpkg -s "$1" >/dev/null 2>&1; then
+        log "Instalando pacote: $1"
+        export DEBIAN_FRONTEND=noninteractive
+        if ! apt-get install -y --no-install-recommends "$1" 2>/dev/null; then
+            log "FALHA CRÍTICA: não foi possível instalar $1"
+            exit 1
+        fi
+    else
+        log "Pacote já instalado: $1"
+    fi
+}
+
+# --- Função: diretórios ---
+ensure_dir() {
+    if [ ! -d "$1" ]; then
+        log "Criando diretório: $1"
+        mkdir -p "$1"
+    else
+        log "Diretório já existe: $1"
+    fi
+}
+
+# --- Etapa 1: Configuração non-interativa e trap ---
+log "Iniciando User Data - Configuração non-interativa Ubuntu 24.04 LTS"
+
+# --- Etapa 2: Chave GPG do Docker (procedimento oficial idempotente) ---
+log "Importando chave GPG do Docker (procedimento oficial idempotente)"
+export DEBIAN_FRONTEND=noninteractive
+mkdir -p /etc/apt/keyrings
+if [ ! -f /etc/apt/keyrings/docker.asc ]; then
+    apt-get update -qq 2>/dev/null || { log "ERRO: falha ao atualizar índices apt"; exit 1; }
+    apt-get install -y --no-install-recommends ca-certificates curl 2>/dev/null 
+    install -m 0755 -d /etc/apt/keyrings
+    curl -fsSL https://download.docker.com/linux/ubuntu/gpg \
+      -o /etc/apt/keyrings/docker.asc
+    chmod a+r /etc/apt/keyrings/docker.asc
+    log "Chave GPG do Docker instalada em /etc/apt/keyrings/docker.asc"
+else
+    log "Chave GPG do Docker já presente em /etc/apt/keyrings/docker.asc"
+fi
+
+# --- Etapa 3: Repositórios Docker ---
+log "Configurando repositório Docker oficial"
+export DEBIAN_FRONTEND=noninteractive
+ARCH=$(dpkg --print-architecture)
+. /etc/os-release
+CODE_NAME="${UBUNTU_CODENAME:-$VERSION_CODENAME}"
+echo "deb [arch=$ARCH signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $CODE_NAME stable" | tee /etc/apt/sources.list.d/docker.list >/dev/null
+
+apt-get update -qq 2>/dev/null || { log "ERRO: falha ao atualizar índices apt (2ª vez)"; exit 1; }
+
+# --- Etapa 4: Docker Engine, plugin compose e buildx ---
+log "Instalando Docker Engine, plugin compose e buildx"
+ensure_pkg docker-ce
+ensure_pkg docker-ce-cli
+ensure_pkg containerd.io
+ensure_pkg docker-buildx-plugin
+ensure_pkg docker-compose-plugin
+
+# --- Etapa 5: Nginx, Certbot e logrotate ---
+log "Instalando Nginx, Certbot e logrotate"
+ensure_pkg nginx
+ensure_pkg certbot
+ensure_pkg logrotate
+ensure_pkg python3-certbot-nginx
+
+# --- Etapa 6: Diretórios da aplicação ---
+ensure_dir "$APP_DIR"
+ensure_dir "$APP_DIR/logs"
+ensure_dir "$APP_DIR/static"
+ensure_dir "$APP_DIR/config"
+
+# --- Etapa 7: Página temporária HTTP ---
+log "Criando página temporária de boas-vindas"
+cat > "$APP_DIR/index.html" << 'HTML'
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Portfólio Pedro Henrique - EC2</title>
+</head>
+<body>
+  <div style="max-width:600px;margin:40px auto;text-align:center;">
+    <h1>Servidor AWS EC2 ✓</h1>
+    <p>O portfólio está sendo inicializado.</p>
+    <p>Endereço IP: a ser atribuído pelo provedor de nuvem.</p>
+    <p>Status: Acesso HTTP disponível. Configure domínio e HTTPS para produção.</p>
+    <br>
+    <a href="/health" style="display:inline-block;padding:10px 20px;background:#7df9a6;color:#000;border-radius:4px;text-decoration:none;">Status Health</a>
+  </div>
+</body>
+</html>
+HTML
+
+# --- Etapa 8: Configuração do Nginx - ARQUIVO TEMPORÁRIO (página inicial) ---
+log "Configurando Nginx - arquivo temporário página inicial"
+if [ ! -f /etc/nginx/sites-available/portifolio-inicial ]; then
+    cat > /etc/nginx/sites-available/portifolio-inicial << 'NGNEOF-INICIAL'
+server {
+    listen 80 default_server;
+    listen [::]:80 default_server;
+    server_name _;
+
+    # Localização da página temporária (servida diretamente)
+    location / {
+        root /opt/portifolio;
+        try_files /index.html /health =204;
+    }
+
+    # Health check simples
+    location /health {
+        access_log off;
+        return 200 "healthy";
+        add_header Content-Type text/plain;
+    }
+}
+NGNEOF-INICIAL
+    log "Arquivo portifolio-inicial criado pela primeira vez"
+else
+    log "Arquivo portifolio-inicial já existe - preservando configuração"
+fi
+
+# --- Etapa 8: Configuração do Nginx - ARQUIVO PROXY (para ativação posterior) ---
+log "Configurando Nginx - arquivo proxy para ativação manual posterior"
+if [ ! -f /etc/nginx/sites-available/portifolio-proxy ]; then
+    cat > /etc/nginx/sites-available/portifolio-proxy << 'NGNEOF-PROXY'
+server {
+    listen 80 default_server;
+    listen [::]:80 default_server;
+    server_name _;
+
+    # Proxy para aplicação FastAPI (ativar após deploy)
+    location / {
+        proxy_pass http://127.0.0.1:8000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # Health check simples
+    location /health {
+        access_log off;
+        return 200 "healthy";
+        add_header Content-Type text/plain;
+    }
+}
+NGNEOF-PROXY
+    log "Arquivo portifolio-proxy criado pela primeira vez"
+else
+    log "Arquivo portifolio-proxy já existe - preservando configuração"
+fi
+
+# Configuração idempotente do Nginx: apenas criar arquivos se não existirem
+# Isso preserva configurações HTTPS ou proxy já ativas na instância
+
+# Arquivo temporário de página inicial (só cria se não existir)
+if [ ! -f /etc/nginx/sites-available/portifolio-inicial ]; then
+    cat > /etc/nginx/sites-available/portifolio-inicial << 'NGNEOF-INICIAL'
+server {
+    listen 80;
+    server_name _;
+
+    # Página temporária servida diretamente do diretório da app
+    location / {
+        root /opt/portifolio;
+        try_files /index.html /health =204;
+    }
+
+    # Health check simples
+    location /health {
+        access_log off;
+        return 200 "healthy";
+        add_header Content-Type text/plain;
+    }
+}
+NGNEOF-INICIAL
+    log "Arquivo portifolio-inicial criado pela primeira vez"
+else
+    log "Arquivo portifolio-inicial já existe - preservando configuração"
+fi
+
+# Arquivo de proxy reverso (só cria se não existir - preserva HTTPS/proxy existentes)
+if [ ! -f /etc/nginx/sites-available/portifolio-proxy ]; then
+    cat > /etc/nginx/sites-available/portifolio-proxy << 'NGNEOF-PROXY'
+server {
+    listen 80;
+    server_name _;
+
+    # Proxy para aplicação FastAPI (ativar após deploy)
+    location / {
+        proxy_pass http://127.0.0.1:8000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # Health check simples
+    location /health {
+        access_log off;
+        return 200 "healthy";
+        add_header Content-Type text/plain;
+    }
+}
+NGNEOF-PROXY
+    log "Arquivo portifolio-proxy criado pela primeira vez"
+else
+    log "Arquivo portifolio-proxy já existe - preservando configuração"
+fi
+
+# Ativar configurações apenas se não houver conflito
+# Remover link do site default APENAS se não houver outro servidor ativo
+if [ -L /etc/nginx/sites-enabled/portifolio-inicial ]; then
+    rm -f /etc/nginx/sites-enabled/portifolio-inicial
+    log "Removido link simbólico portifolio-inicial"
+fi
+# Ativar o temporário apenas se não houver já um site configurado ativo exceto default
+if [ ! -f /etc/nginx/sites-enabled/portifolio-proxy ] && [ ! -L /etc/nginx/sites-enabled/portifolio-inicial ]; then
+    ln -sf /etc/nginx/sites-available/portifolio-inicial /etc/nginx/sites-enabled/portifolio-inicial
+    log "Link simbólico portifolio-inicial ativado"
+else
+    log "Site já ativo - preservando configuração existente"
+fi
+
+# Validar configuração Nginx (sem Configuração validada)
+if nginx -t 2>&1; then
+    log "Configuração Nginx temporária válida - recarregando"
+    systemctl reload nginx 2>/dev/null || { log "ERRO: falha ao recarregar Nginx"; exit 1; }
+else
+    log "ERRO: Configuração Nginx INVÁLIDA"
+    nginx -t 2>&1
+    exit 1
+fi
+
+# --- Etapa 9: Inicialização automática do Docker e Nginx ---
+log "Habilitando e iniciando Docker e Nginx"
+export DEBIAN_FRONTEND=noninteractive
+if ! systemctl enable --now docker 2>&1; then
+    log "ERRO: não foi possível habilitar e iniciar Docker"
+    exit 1
+fi
+log "Docker está rodando e habilitado para inicialização"
+
+if ! systemctl enable --now nginx 2>&1; then
+    log "ERRO: não foi possível habilitar e iniciar Nginx"
+    exit 1
+fi
+log "Nginx está rodando e habilitado para inicialização"
+
+# --- Etapa 10: Validação HTTP ---
+log "Validando acesso HTTP inicial"
+HTTP_STATUS=$(curl -fsS -o /dev/null -w "%{http_code}" http://127.0.0.1/health 2>/dev/null || echo "000")
+if [ "$HTTP_STATUS" != "200" ]; then
+    log "ERRO: health check falhou com status $HTTP_STATUS"
+    exit 1
+fi
+log "Status HTTP do health check: $HTTP_STATUS (200 OK)"
+
+# Validar também a página inicial
+INITIAL_STATUS=$(curl -fsS -o /dev/null -w "%{http_code}" http://127.0.0.1/ 2>/dev/null || echo "000")
+if [ "$INITIAL_STATUS" != "200" ]; then
+    log "ERRO: validação da página inicial falhou com status $INITIAL_STATUS"
+    exit 1
+fi
+log "Validação HTTP concluída"
+
+# --- Etapa 10: Rotação de logs do User Data ---
+log "Configurando rotação de logs do User Data"
+cat > /etc/logrotate.d/user-data << 'LOGEOF'
+/var/log/user-data.log {
+    daily
+    rotate 7
+    compress
+    delaycompress
+    missingok
+    notifempty
+    create 0644 root root
+}
+LOGEOF
+chmod 0644 /etc/logrotate.d/user-data 2>/dev/null || log "Aviso: não foi possível ajustar permissões do logrotate"
+
+# --- Etapa 10: Registro cloud-init e diagnóstico ---
+log "User Data concluído com sucesso"
+
+# Resumo — apenas informações necessárias
+log "Resumo da configuração:"
+log "  - HTTP na porta $PORT_HTTP (página temporária ativa)"
+log " - Configurações em 127.0.0.1:$PORT_APP (non-public, serviço Docker)"
+log " - Configurações de domínio/HTTPS pendentes"
+log " - Controle de firewall pelo Security Group da EC2 (não pelo script)"
+log " - Página temporária: $APP_DIR/index.html"
+
+echo "User Data finalizado. Logs detalhados em /var/log/user-data.log"
+echo "Próximos passos:"
+echo "  1. Acesse http://<IP-publico>/health para confirmar funcionamento"
+echo "  2. Configure o domínio e ative o proxy Nginx (arquivo portifolio-proxy)"
+echo "  3. Execute 'sudo certbot --nginx -d seu-domínio.com' para HTTPS"
+
+exit 0

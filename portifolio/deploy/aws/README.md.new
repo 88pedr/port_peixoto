@@ -1,0 +1,230 @@
+# Portfólio — User Data para AWS EC2
+
+Arquivo: `user-data.sh`
+Tamanho: a ser verificado (limite máximo: 16.384 bytes)
+
+## 1. Implantação em instância EC2 nova (Ubuntu Server 24.04 LTS)
+
+### No console AWS:
+
+1. Iniciar instância **Ubuntu Server 24.04 LTS**.
+2. Na etapa **Advanced details**, expandir **User data**.
+3. Colar o conteúdo do arquivo `user-data.sh.new`.
+4. Finalizar a criação da instância.
+
+### Pós-implantação:
+
+- Acesse o IP público da instância em um navegador: `http://<IP-publico>/`
+- Deve aparecer a página temporária de boas-vindas.
+- O Docker e o Nginx serão inicializados automaticamente pelo script; aguarde alguns minutos para conclusão.
+- O controle de entrada de rede é de responsabilidade do **Security Group** da instância EC2.
+- A página temporária é servida diretamente pelo Nginx; o reverse proxy para a aplicação será ativado manualmente após o domínio ser configurado.
+
+## 2. Injeção em instância já existente
+
+Se a instância já estiver rodando, injetar o User Data transferindo o arquivo via SCP e executando-o remotamente:
+
+```bash
+# Transferir o script para a instância (substitua <chave> e <IP> pelos seus valores)
+# Arquivo será salvo em diretório temporário do usuário ubuntu
+scp -i <caminho/para/chave> /caminho/locale/user-data.sh ubuntu@<IP-publico>:/tmp/user-data.new.sh
+
+# Tornar executável e executar com sudo (modo non-interativo)
+ssh -i <caminho/para/chave> ubuntu@<IP-publico> "sudo bash /tmp/user-data.new.sh"
+```
+
+Após a injeção, os logs podem ser vistos com:
+
+```bash
+sudo journalctl -u cloud-init -f
+# ou
+cat /var/log/user-data.log
+```
+
+## 3. Diagnóstico e verificação de serviços
+
+### Logs do User Data
+
+```bash
+cat /var/log/user-data.log
+```
+
+### Status dos serviços
+
+```bash
+# Docker
+sudo systemctl status docker
+sudo docker ps
+
+# Nginx
+sudo systemctl status nginx
+sudo nginx -t
+
+# Verificar se o contêiner está em execução
+docker ps --format "table {{.Names}}\t{{.Status}}"
+```
+
+### Acessos
+
+- Página temporária / health check (HTTP, porta 80): `http://<IP-publico>/health`
+- SSH: `ssh -i <chave> ubuntu@<IP-publico>`
+
+### Testes rápidos
+
+```bash
+# Verificar se a porta 80 está ouvindo
+ss -tlnp | grep ':80 '
+
+# Verificar contêineres Docker
+docker ps --format "table {{.Names}}\t{{.Status}}"
+
+# Testar endpoint de saúde
+curl -s http://<IP-publico>/health
+```
+
+## 4. Transferência do projeto e build pelo Dockerfile existente
+
+Caso queira substituir a imagem padrão ou personalizar o portfólio:
+
+### Via SCP (de seu computador para a EC2)
+
+```bash
+# Transfira os arquivos necessários (Dockerfile, .dockerignore, requirements.txt, CORE/ e APP/)
+# para o diretório temporário do usuário ubuntu, sem .env, credenciais ou arquivos pessoais:
+scp -i <chave> -r Dockerfile .dockerignore requirements.txt CORE/ APP/ ubuntu@<IP-publico>:/tmp/
+
+# Copie os arquivos com sudo para o diretório apropriado:
+ssh -i <caminho/para/chave> ubuntu@<IP-publico> "
+  sudo cp -r /tmp/Dockerfile /tmp/.dockerignore /tmp/requirements.txt /tmp/CORE/ /tmp/APP/ /opt/portifolio/
+"
+```
+
+### Build personalizado a partir do Dockerfile existente
+
+O projeto já possui um `Dockerfile` na raiz (`portifolio/Dockerfile`). Para buildar uma imagem própria na EC2:
+
+```bash
+# Na EC2, dentro do diretório do portfólio
+cd /opt/portifolio
+# Build com restrições recomendadas
+sudo docker build -t portifolio-local .
+# ou, usando build contexto relativo:
+sudo docker build -t portifolio-local -f ../portifolio/Dockerfile .
+```
+
+**Observação:** A flag `--restart` pertence ao `docker run`, **não** ao `docker build`. Não inclua `--restart` no comando de build. O uso de `--read-only` no `docker build` não é recomendado e pode causar falhas; utilize apenas no `docker run`.
+
+Após o build, a execução do contêiner deve ser feita com port mapping para 127.0.0.1:
+
+```bash
+sudo docker run -d \
+  --name portifolio-app \
+  --restart unless-stopped \
+  -p 127.0.0.1:8000:8000 \
+  portifolio-local
+```
+
+## 5. Ativação posterior do Proxy Reverso Nginx e HTTPS
+
+Após ter um domínio apontado para o IP da EC2, realizar os seguintes passos:
+
+### Habilitar configuração de proxy no Nginx
+
+O script cria dois arquivos de configuração no sites-available:
+- `portifolio-inicial` - página temporária HTTP
+- `portifolio-proxy` - configuração de proxy para a aplicação
+
+Para ativar o reverse proxy, copie o arquivo de proxy e remova-o do ativo:
+
+```bash
+# Copiar configuração de proxy para substituir o temporário
+sudo cp /etc/nginx/sites-available/portifolio-proxy /etc/nginx/sites-available/portifolio
+
+# Remover o link simbólico da página temporária (se ativo)
+sudo rm -f /etc/nginx/sites-enabled/portifolio-inicial
+
+# Agora o link do portifolio aponta para o proxy - validar e recarregar
+sudo nginx -t
+sudo systemctl reload nginx
+```
+
+Isso permite testar o proxy pelo IP público **antes** de configurar o domínio e obter o certificado HTTPS.
+
+### Obter certificado HTTPS com Certbot
+
+```bash
+sudo certbot --nginx -d seu-domínio.com
+```
+
+Isso automaticamente:
+- Gera o certificado SSL/TLS via Let's Encrypt
+- Atualiza a configuração Nginx para usar HTTPS
+- Redireciona HTTP para HTTPS
+- Renova automaticamente no futuro
+
+### Verificar status do HTTPS
+
+```bash
+sudo systemctl status certbot.timer
+sudo certbot certificates
+curl -I https://seu-domínio.com
+```
+
+## 6. Controle de rede da instância
+
+## 5. Ativação posterior do Proxy Reverso Nginx e HTTPS
+
+Após ter um domínio apontado para o IP da EC2, realizar os seguintes passos:
+
+### Habilitar configuração de proxy no Nginx
+
+O script cria dois arquivos de configuração no sites-available:
+- `portifolio-inicial` - página temporária HTTP
+- `portifolio-proxy` - configuração de proxy para a aplicação
+
+Para ativar o reverse proxy, copie o arquivo de proxy e remova-o do ativo:
+
+```bash
+# Copiar configuração de proxy para substituir o temporário
+sudo cp /etc/nginx/sites-available/portifolio-proxy /etc/nginx/sites-available/portifolio
+```
+
+Remova o link simbólico da página temporária (se ativo):
+
+```bash
+sudo rm -f /etc/nginx/sites-enabled/portifolio-inicial
+```
+
+Agora o link do portifolio aponta para o proxy - validar e recarregar:
+
+```bash
+sudo nginx -t
+sudo systemctl reload nginx
+```
+
+Isso permite testar o proxy pelo IP público **antes** de configurar o domínio e obter o certificado HTTPS.
+
+### Obter certificado HTTPS com Certbot
+
+```bash
+sudo certbot --nginx -d seu-domínio.com
+```
+
+Isso automaticamente:
+- Gera o certificado SSL/TLS via Let's Encrypt
+- Atualiza a configuração Nginx para usar HTTPS
+- Redireciona HTTP para HTTPS
+- Renova automaticamente no futuro
+```
+
+## 6. Controle de rede da instância
+
+O usuário é responsável pelo controle de acesso de rede na instância EC2 por meio do **Security Group**:
+
+- Regras de entrada devem ser definidas no console AWS ou via CLI, conforme a necessidade de acesso.
+- O User Data do portfólio não modifica regras de firewall locais (UFW/iptables).
+- Never execute `ufw allow 8081` ou `iptables` manualmente dentro do fluxo do User Data, pois isso pode conflitar com as regras do Security Group e bloquear o SSH.
+
+## 7. Rollback (opcional e manual)
+
+**O procedimento de rollback destrutivo foi removido desta documentação.** Se for necessário reverter as alterações do User Data, acionar suporte AWS ou utilizar snapshots da instância. Never execute rollback commands manually without proper backup.

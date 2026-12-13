@@ -1,0 +1,8 @@
+services:
+  portfolio:
+    build: .
+    container_name: portfolio
+    restart: unless-stopped
+    read_only: true
+    ports:
+      - "127.0.0.1:8000:8000"
