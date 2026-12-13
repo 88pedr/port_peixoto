@@ -1,0 +1,13 @@
+# Contexto mínimo. Inclua aqui novos recursos públicos ao adicioná-los ao projeto.
+**
+!requirements.txt
+!CORE/
+!CORE/*.py
+!APP/
+!APP/*.html
+!APP/app.js
+!APP/styles.css
+!APP/links.json
+!APP/fonts/
+!APP/fonts/PressStart2P.ttf
+!APP/fonts/OFL.txt

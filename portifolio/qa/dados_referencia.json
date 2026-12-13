@@ -1,0 +1,91 @@
+{
+  "consulta": "2026-12-08T21:22:32-03:00",
+  "usuario": "88pedr",
+  "repositorios_esperados": 10,
+  "forks_esperados": 0,
+  "total_bytes_originais": 214522,
+  "metadados_esperados": {
+    "automation_for_windows": {
+      "description": "Automação para formatação na bancada",
+      "fork": false,
+      "languages": {},
+      "resumo": "Automação para formatação na bancada",
+      "origem_resumo": "descricao"
+    },
+    "Project-RPG_website": {
+      "description": null,
+      "fork": false,
+      "languages": {
+        "Python": 579,
+        "HTML": 473
+      },
+      "resumo": "Projeto de site de RPG",
+      "origem_resumo": "readme",
+      "fonte_resumo": "https://github.com/88pedr/Project-RPG_website/blob/main/README.md"
+    }
+  },
+  "ranking_bytes": [
+    {
+      "nome": "C",
+      "bytes": 69771,
+      "projetos": 1,
+      "percentual": 32.52
+    },
+    {
+      "nome": "Jupyter Notebook",
+      "bytes": 65285,
+      "projetos": 1,
+      "percentual": 30.43
+    },
+    {
+      "nome": "Python",
+      "bytes": 24134,
+      "projetos": 2,
+      "percentual": 11.25
+    }
+  ],
+  "ranking_frequencia": [
+    {
+      "nome": "HTML",
+      "projetos": 3
+    }
+  ],
+  "cenarios": [
+    "amostra",
+    "vazio",
+    "indisponivel",
+    "limite",
+    "fork",
+    "parcial"
+  ],
+  "perfil": {
+    "nome": "Pedro Henrique Peixoto Cardoso",
+    "titulo": "Estudante de Sistemas de Informacao (IFBA) | Estagiario de TI | AWS Student Builder Group Leader",
+    "localizacao": "Feira de Santana, Bahia, Brasil",
+    "contatos": {
+      "email": {
+        "tipo": "mailto",
+        "observacao": "link de e-mail presente e acionável"
+      },
+      "whatsapp": {
+        "tipo": "https://wa.me/",
+        "observacao": "link WhatsApp presente e acionável"
+      },
+      "telefone": {
+        "tipo": "tel",
+        "observacao": "link de telefone presente e acionável"
+      },
+      "linkedin": {
+        "tipo": "https://www.linkedin.com/in/",
+        "observacao": "perfil LinkedIn público"
+      },
+      "github": {
+        "tipo": "https://github.com/",
+        "observacao": "perfil GitHub público"
+      }
+    },
+    "experiencias": 3,
+    "formacoes": 3,
+    "secoes": 9
+  }
+}
